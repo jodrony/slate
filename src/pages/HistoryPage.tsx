@@ -203,7 +203,7 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
     viewMonth.year === currentYear && viewMonth.month === currentMonth;
 
   const shiftMonth = (delta: number) => {
-    void HapticManager.tick();
+    void HapticManager.navTick();
     setSlideAnim(delta < 0 ? 'animate-slide-left' : 'animate-slide-right');
     setViewMonth((prev) => {
       const nextDate = new Date(prev.year, prev.month + delta, 1);
@@ -224,7 +224,7 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
             <button
               type="button"
               onClick={() => {
-                void HapticManager.tick();
+                void HapticManager.navTick();
                 setSlideAnim('animate-slide-right');
                 setViewMonth({ year: currentYear, month: currentMonth });
                 setSelectedDate(today);
@@ -286,10 +286,10 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
             <button
               type="button"
               onClick={() => {
-                void HapticManager.tick();
+                void HapticManager.navTick();
                 onOpenDateOnToday(activeSnapshotDate);
               }}
-              className="glass-lens inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+              className="glass-pill inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
             >
               <span>Open</span>
               <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
@@ -437,7 +437,7 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
                   key={habit.id}
                   type="button"
                   onClick={() => {
-                    void HapticManager.tick();
+                    void HapticManager.navTick();
                     setSelectedHabitId((prev) =>
                       prev === habit.id ? null : habit.id
                     );
@@ -478,7 +478,7 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
                     </p>
                   </div>
 
-                  <div className="glass-lens flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums">
+                  <div className="glass-pill flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums">
                     <Flame
                       className="h-3.5 w-3.5"
                       style={{ color: accent }}

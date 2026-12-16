@@ -3,11 +3,18 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 interface SlateHapticsNative {
-  tick(): Promise<void>;
-  click(): Promise<void>;
-  heavy(): Promise<void>;
-  success(): Promise<void>;
-  warning(): Promise<void>;
+  navTick(): Promise<void>;
+  habitCheck(): Promise<void>;
+  uncheck(): Promise<void>;
+  stepUp(): Promise<void>;
+  stepDown(): Promise<void>;
+  taskDone(): Promise<void>;
+  quotaAdd(): Promise<void>;
+  sheetOpen(): Promise<void>;
+  complete100(): Promise<void>;
+  holdTick(): Promise<void>;
+  confirmHeavy(): Promise<void>;
+  reject(): Promise<void>;
 }
 
 const SlateHaptics = registerPlugin<SlateHapticsNative>('SlateHaptics');
@@ -23,81 +30,108 @@ class SlateHapticManager {
     return this.enabled;
   }
 
-  async tick(): Promise<void> {
+  private async run(
+    nativeFn: () => Promise<void>,
+    fallbackFn: () => Promise<void>
+  ): Promise<void> {
     if (!this.enabled || !Capacitor.isNativePlatform()) return;
     try {
-      await SlateHaptics.tick();
+      await nativeFn();
     } catch {
       try {
-        await Haptics.selectionChanged();
+        await fallbackFn();
       } catch {
         // Ignore on unsupported devices
       }
     }
   }
 
-  async click(): Promise<void> {
-    if (!this.enabled || !Capacitor.isNativePlatform()) return;
-    try {
-      await SlateHaptics.click();
-    } catch {
-      try {
-        await Haptics.impact({ style: ImpactStyle.Light });
-      } catch {
-        // Ignore on unsupported devices
-      }
-    }
+  navTick(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.navTick(),
+      () => Haptics.selectionChanged()
+    );
   }
 
-  async heavy(): Promise<void> {
-    if (!this.enabled || !Capacitor.isNativePlatform()) return;
-    try {
-      await SlateHaptics.heavy();
-    } catch {
-      try {
-        await Haptics.impact({ style: ImpactStyle.Heavy });
-      } catch {
-        // Ignore on unsupported devices
-      }
-    }
+  habitCheck(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.habitCheck(),
+      () => Haptics.impact({ style: ImpactStyle.Light })
+    );
   }
 
-  async success(): Promise<void> {
-    if (!this.enabled || !Capacitor.isNativePlatform()) return;
-    try {
-      await SlateHaptics.success();
-    } catch {
-      try {
-        await Haptics.notification({ type: NotificationType.Success });
-      } catch {
-        // Ignore on unsupported devices
-      }
-    }
+  uncheck(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.uncheck(),
+      () => Haptics.selectionChanged()
+    );
   }
 
-  async warning(): Promise<void> {
-    if (!this.enabled || !Capacitor.isNativePlatform()) return;
-    try {
-      await SlateHaptics.warning();
-    } catch {
-      try {
-        await Haptics.notification({ type: NotificationType.Warning });
-      } catch {
-        // Ignore on unsupported devices
-      }
-    }
+  stepUp(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.stepUp(),
+      () => Haptics.impact({ style: ImpactStyle.Light })
+    );
+  }
+
+  stepDown(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.stepDown(),
+      () => Haptics.selectionChanged()
+    );
+  }
+
+  taskDone(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.taskDone(),
+      () => Haptics.impact({ style: ImpactStyle.Medium })
+    );
+  }
+
+  quotaAdd(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.quotaAdd(),
+      () => Haptics.impact({ style: ImpactStyle.Light })
+    );
+  }
+
+  sheetOpen(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.sheetOpen(),
+      () => Haptics.impact({ style: ImpactStyle.Light })
+    );
+  }
+
+  complete100(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.complete100(),
+      () => Haptics.notification({ type: NotificationType.Success })
+    );
+  }
+
+  holdTick(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.holdTick(),
+      () => Haptics.selectionChanged()
+    );
+  }
+
+  confirmHeavy(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.confirmHeavy(),
+      () => Haptics.impact({ style: ImpactStyle.Heavy })
+    );
+  }
+
+  reject(): Promise<void> {
+    return this.run(
+      () => SlateHaptics.reject(),
+      () => Haptics.notification({ type: NotificationType.Warning })
+    );
   }
 }
 
 export const HapticManager = new SlateHapticManager();
-
-export async function triggerLightImpact(): Promise<void> {
-  await HapticManager.click();
-}
-
-export async function triggerSuccessHaptic(): Promise<void> {
-  await HapticManager.success();
-}
 
 export async function configureStatusBar(theme: 'dark' | 'light'): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;

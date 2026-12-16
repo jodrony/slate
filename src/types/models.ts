@@ -38,10 +38,13 @@ export interface DailyTask {
   createdAt: string;
 }
 
+export type MotionMode = 'fluid' | 'reduced' | 'off';
+
 export interface AppSettings {
   id: 'default';
   theme: 'dark' | 'light';
   reminderEnabled: boolean;
   reminderTime: string; // "HH:mm", default "21:30"
   hapticsEnabled?: boolean;
+  motionMode?: MotionMode;
 }

@@ -78,7 +78,7 @@ export function WeekStrip({
             <button
               type="button"
               onClick={() => {
-                void HapticManager.tick();
+                void HapticManager.navTick();
                 onJumpToday();
               }}
               className="glass-lens min-h-[44px] min-w-[44px] cursor-pointer rounded-full px-3.5 text-[13px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
@@ -90,7 +90,6 @@ export function WeekStrip({
           <button
             type="button"
             onClick={() => {
-              void HapticManager.heavy();
               onOpenNewHabit();
             }}
             aria-label={addButtonLabel}
@@ -125,7 +124,7 @@ export function WeekStrip({
                 aria-label={`${day.date}${isToday ? ' (Today)' : ''}`}
                 onClick={() => {
                   if (day.date !== selectedDate) {
-                    void HapticManager.tick();
+                    void HapticManager.navTick();
                   }
                   onSelectDate(day.date);
                 }}

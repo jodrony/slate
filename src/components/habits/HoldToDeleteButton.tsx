@@ -28,7 +28,7 @@ export function HoldToDeleteButton({
       rafRef.current = null;
     }
     if (!confirmedRef.current && progressRef.current > 0.12) {
-      void HapticManager.warning();
+      void HapticManager.reject();
     }
     progressRef.current = 0;
     setHolding(false);
@@ -45,21 +45,28 @@ export function HoldToDeleteButton({
 
   const startHold = () => {
     if (confirmedRef.current) return;
-    void HapticManager.tick();
+    void HapticManager.holdTick();
     setHolding(true);
     startTimeRef.current = performance.now();
 
+    let lastTickStep = 0;
     const tick = (now: number) => {
       const elapsed = now - startTimeRef.current;
       const ratio = Math.min(1, elapsed / holdDurationMs);
       progressRef.current = ratio;
       setProgress(ratio);
 
+      const step = Math.floor(ratio * 4);
+      if (step > lastTickStep && ratio < 1) {
+        lastTickStep = step;
+        void HapticManager.holdTick();
+      }
+
       if (ratio >= 1) {
         confirmedRef.current = true;
         setHolding(false);
         rafRef.current = null;
-        void HapticManager.heavy();
+        void HapticManager.confirmHeavy();
         onConfirm();
         return;
       }

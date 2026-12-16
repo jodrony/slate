@@ -1,18 +1,21 @@
-import type { ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import {
   CalendarCheck,
   CalendarDays,
   History,
   Settings,
 } from 'lucide-react';
+import { useSettingsContext } from '../../context/settingsStore';
+import { useFirstPaintReady } from '../../hooks/useFirstPaintReady';
 import { useTimeOfDay, type TimeOfDayPeriod } from '../../hooks/useTimeOfDay';
-import { useDockHidden } from '../../hooks/useViewportAndModal';
+import { useViewportState } from '../../hooks/useViewportAndModal';
 import { HapticManager } from '../../services/haptics';
 
 export type NavTab = 'today' | 'week' | 'history' | 'settings';
 
 interface AppShellProps {
   activeTab: NavTab;
+  tabAnimClass?: string;
   onSelectTab: (tab: NavTab) => void;
   children: ReactNode;
 }
@@ -34,68 +37,86 @@ const BLOOM_WEIGHTS: Record<
   night: { sage: 0.65, sky: 0.72, lavender: 0.6, sand: 0.25 },
 };
 
-export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
+export function AppShell({
+  activeTab,
+  tabAnimClass = '',
+  onSelectTab,
+  children,
+}: AppShellProps) {
   const { period } = useTimeOfDay();
-  const weights = BLOOM_WEIGHTS[period];
-  const dockHidden = useDockHidden();
+  const { settings } = useSettingsContext();
+  const { modalOpen, dockHidden } = useViewportState();
+  const transitionsReady = useFirstPaintReady();
 
+  const weights = BLOOM_WEIGHTS[period];
   const activeIndex = Math.max(
     0,
     NAV_ITEMS.findIndex((item) => item.id === activeTab)
   );
 
+  const isFluid = (settings.motionMode ?? 'fluid') === 'fluid';
+  const scaleShell = modalOpen && isFluid;
+
   return (
     <div className="min-h-[100dvh] w-full bg-[var(--bg-frame)] text-[var(--text-primary)]">
-      <div className="relative mx-auto flex min-h-[100dvh] w-full flex-col bg-[var(--bg-canvas)] md:max-w-[430px] md:border-x md:border-[var(--glass-border)]">
-        {/* Static Fixed Time-of-Day Luminous Pastel Backdrop (60fps-safe) */}
+      <div
+        className={`relative mx-auto flex min-h-[100dvh] w-full origin-top flex-col bg-[var(--bg-canvas)] transition-[transform,border-radius] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] md:max-w-[430px] md:border-x md:border-[var(--glass-border)] ${
+          scaleShell ? 'scale-[0.975] overflow-hidden rounded-[20px]' : ''
+        }`}
+      >
+        {/* Zero-Cost Static Radial Gradient Backdrop (no GPU blur filter) */}
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-y-0 left-1/2 z-0 w-full -translate-x-1/2 overflow-hidden md:max-w-[430px]"
         >
           <div
-            className="absolute -top-20 -left-24 h-88 w-88 rounded-full blur-[64px] transition-opacity duration-1000"
+            className="absolute -top-28 -left-28 h-[420px] w-[420px] rounded-full transition-opacity duration-1000"
             style={{
               opacity: weights.sage,
               background:
-                'radial-gradient(circle, var(--bloom-sage) 0%, transparent 72%)',
+                'radial-gradient(circle, var(--bloom-sage) 0%, transparent 70%)',
             }}
           />
           <div
-            className="absolute top-28 -right-24 h-96 w-96 rounded-full blur-[64px] transition-opacity duration-1000"
+            className="absolute top-20 -right-28 h-[440px] w-[440px] rounded-full transition-opacity duration-1000"
             style={{
               opacity: weights.sky,
               background:
-                'radial-gradient(circle, var(--bloom-sky) 0%, transparent 72%)',
+                'radial-gradient(circle, var(--bloom-sky) 0%, transparent 70%)',
             }}
           />
           <div
-            className="absolute top-[52%] -left-20 h-80 w-80 rounded-full blur-[64px] transition-opacity duration-1000"
+            className="absolute top-[48%] -left-24 h-[400px] w-[400px] rounded-full transition-opacity duration-1000"
             style={{
               opacity: weights.lavender,
               background:
-                'radial-gradient(circle, var(--bloom-lavender) 0%, transparent 72%)',
+                'radial-gradient(circle, var(--bloom-lavender) 0%, transparent 70%)',
             }}
           />
           <div
-            className="absolute -bottom-16 -right-16 h-80 w-80 rounded-full blur-[64px] transition-opacity duration-1000"
+            className="absolute -bottom-24 -right-24 h-[400px] w-[400px] rounded-full transition-opacity duration-1000"
             style={{
               opacity: weights.sand,
               background:
-                'radial-gradient(circle, var(--bloom-sand) 0%, transparent 72%)',
+                'radial-gradient(circle, var(--bloom-sand) 0%, transparent 70%)',
             }}
           />
         </div>
 
         <main className="relative z-10 flex-1 pt-[max(12px,env(safe-area-inset-top))] pb-32 pb-[calc(8rem+env(safe-area-inset-bottom))]">
-          {children}
+          <div key={activeTab} className={tabAnimClass}>
+            {children}
+          </div>
         </main>
       </div>
 
-      {/* Floating Clear Refractive Liquid Glass Bottom Tab Dock (auto-hides for modals & keyboard) */}
+      {/* Floating Clear Refractive Liquid Glass Bottom Tab Dock */}
       <nav
         aria-label="Primary navigation"
         aria-hidden={dockHidden}
-        className={`fixed bottom-0 left-1/2 z-40 w-[calc(100%-24px)] max-w-[406px] -translate-x-1/2 pt-8 pb-[calc(0.875rem+env(safe-area-inset-bottom))] transition-all duration-150 ease-out ${
+        className={`fixed bottom-0 left-1/2 z-40 w-[calc(100%-24px)] max-w-[406px] -translate-x-1/2 pt-8 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${
+          transitionsReady ? 'transition-all duration-150 ease-out' : ''
+        } ${
           dockHidden
             ? 'pointer-events-none translate-y-6 opacity-0'
             : 'pointer-events-none translate-y-0 opacity-100'
@@ -115,10 +136,14 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
             dockHidden ? 'pointer-events-none' : 'pointer-events-auto'
           }`}
         >
-          {/* Gliding Liquid Glass Active Pill */}
+          {/* Gliding Liquid Glass Active Pill (no transition on first paint) */}
           <span
             aria-hidden="true"
-            className="glass-lens pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/4)] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className={`glass-lens pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/4)] rounded-full ${
+              transitionsReady
+                ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                : ''
+            }`}
             style={{
               transform: `translateX(${activeIndex * 100}%)`,
             }}
@@ -134,7 +159,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                   tabIndex={dockHidden ? -1 : 0}
                   onClick={() => {
                     if (id !== activeTab) {
-                      void HapticManager.tick();
+                      void HapticManager.navTick();
                     }
                     onSelectTab(id);
                   }}

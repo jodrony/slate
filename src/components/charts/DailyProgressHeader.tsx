@@ -191,7 +191,7 @@ export function DailyProgressHeader({
         <button
           type="button"
           onClick={() => {
-            void HapticManager.tick();
+            void HapticManager.navTick();
             onOpenWeek(isHabits ? 'habits' : 'tasks');
           }}
           aria-label={`View weekly ${label.toLowerCase()} breakdown`}

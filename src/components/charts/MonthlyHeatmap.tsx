@@ -90,10 +90,10 @@ export function MonthlyHeatmap({
           <button
             type="button"
             onClick={() => {
-              void HapticManager.tick();
+              void HapticManager.navTick();
               onClearFilter();
             }}
-            className="glass-lens inline-flex min-h-[36px] max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
+            className="glass-pill inline-flex min-h-[36px] max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
           >
             <span className="truncate">Showing: {filteredHabit.title}</span>
             <X className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -150,7 +150,7 @@ export function MonthlyHeatmap({
               disabled={isFuture}
               onClick={() => {
                 if (dateStr !== selectedDate) {
-                  void HapticManager.tick();
+                  void HapticManager.navTick();
                 }
                 onSelectDate(dateStr);
               }}

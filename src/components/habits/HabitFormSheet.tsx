@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { getMondayOfWeek, getNextMonday } from '../../engine/dates';
 import { resolveScheduleForDate } from '../../engine/schedules';
 import type { HabitDraftInput } from '../../hooks/useTodayData';
@@ -10,6 +10,7 @@ import type { Habit, ScheduleRule } from '../../types/models';
 import { HoldToDeleteButton } from './HoldToDeleteButton';
 
 interface HabitFormSheetProps {
+  isOpen: boolean;
   habit: Habit | null;
   today: string;
   selectedDate: string;
@@ -31,12 +32,12 @@ const WEEKDAY_BUTTONS: { day: number; label: string }[] = [
 const HABIT_EMOJI_OPTIONS = ['💧', '🏃', '📖', '🧘', '💪', '🥗', '✍️', '🎯', '🛌', '🧠'];
 
 const HABIT_COLOR_OPTIONS = [
-  '#94CEBC', // Sage
-  '#A3BCE6', // Dusty Sky
-  '#C1B3E6', // Lavender
-  '#E8B8A2', // Peach
-  '#E3AFC0', // Rose Mist
-  '#E4D19E', // Warm Sand
+  '#94CEBC',
+  '#A3BCE6',
+  '#C1B3E6',
+  '#E8B8A2',
+  '#E3AFC0',
+  '#E4D19E',
 ];
 
 function getInitialRule(habit: Habit | null, referenceDate: string): ScheduleRule {
@@ -53,6 +54,7 @@ function getInitialRule(habit: Habit | null, referenceDate: string): ScheduleRul
 }
 
 export function HabitFormSheet({
+  isOpen,
   habit,
   today,
   selectedDate,
@@ -60,7 +62,38 @@ export function HabitFormSheet({
   onSave,
   onArchive,
 }: HabitFormSheetProps) {
-  useRegisterModal(true);
+  const [rendered, setRendered] = useState(isOpen);
+  const [visible, setVisible] = useState(false);
+
+  useRegisterModal(isOpen);
+
+  useEffect(() => {
+    let rafId = 0;
+    let rafInner = 0;
+    let timerId = 0;
+
+    if (isOpen) {
+      rafId = requestAnimationFrame(() => {
+        setRendered(true);
+        rafInner = requestAnimationFrame(() => {
+          setVisible(true);
+        });
+      });
+    } else {
+      rafId = requestAnimationFrame(() => {
+        setVisible(false);
+        timerId = window.setTimeout(() => {
+          setRendered(false);
+        }, 195);
+      });
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(rafInner);
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [isOpen]);
 
   const isEditing = habit !== null;
   const initialRule = getInitialRule(habit, selectedDate);
@@ -113,7 +146,7 @@ export function HabitFormSheet({
   })();
 
   const toggleDay = (day: number) => {
-    void HapticManager.tick();
+    void HapticManager.navTick();
     setDaysOfWeek((prev) => {
       if (prev.includes(day)) {
         return prev.length > 1 ? prev.filter((d) => d !== day) : prev;
@@ -175,27 +208,35 @@ export function HabitFormSheet({
         },
         scheduleChanged
       );
-      void HapticManager.click();
+      void HapticManager.habitCheck();
       onClose();
     } finally {
       setSaving(false);
     }
   };
 
-  if (typeof document === 'undefined') {
+  if (typeof document === 'undefined' || !rendered) {
     return null;
   }
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm"
+      className={`fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm ${
+        visible
+          ? 'opacity-100 transition-opacity duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+          : 'pointer-events-none opacity-0 transition-opacity duration-[190ms] ease-[cubic-bezier(0.4,0,1,1)]'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label={isEditing ? 'Edit habit' : 'New habit'}
       onClick={onClose}
     >
       <div
-        className="glass-sheet animate-sheet-up flex max-h-[85dvh] w-full flex-col rounded-t-[32px] md:max-w-[430px]"
+        className={`glass-sheet flex max-h-[85dvh] w-full flex-col rounded-t-[32px] md:max-w-[430px] ${
+          visible
+            ? 'translate-y-0 transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+            : 'translate-y-full transition-transform duration-[190ms] ease-[cubic-bezier(0.4,0,1,1)]'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Sticky Grab Handle & Header */}
@@ -211,19 +252,19 @@ export function HabitFormSheet({
             </h2>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                void HapticManager.navTick();
+                onClose();
+              }}
               aria-label="Close habit form"
-              className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
+              className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
             >
               <X className="h-5 w-5" strokeWidth={1.75} />
             </button>
           </div>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex min-h-0 flex-1 flex-col"
-        >
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           {/* Internally Scrollable Sheet Body */}
           <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-4">
             <div>
@@ -237,7 +278,7 @@ export function HabitFormSheet({
                 id="habit-title-input"
                 type="text"
                 required
-                autoFocus={!isEditing}
+                autoFocus={!isEditing && isOpen}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Morning walk, Read 20 mins"
@@ -263,12 +304,12 @@ export function HabitFormSheet({
                       key={option.id}
                       type="button"
                       onClick={() => {
-                        void HapticManager.tick();
+                        void HapticManager.navTick();
                         setScheduleType(option.id);
                       }}
                       className={`min-h-[44px] min-w-0 cursor-pointer truncate rounded-full px-2 text-[12px] font-medium transition-all duration-150 active:scale-[0.96] ${
                         active
-                          ? 'glass-lens text-[var(--accent-habit)]'
+                          ? 'glass-pill text-[var(--accent-habit)]'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -291,7 +332,7 @@ export function HabitFormSheet({
                         className={`flex min-h-[44px] w-full min-w-0 cursor-pointer items-center justify-center rounded-full text-[13px] font-semibold transition-all duration-150 active:scale-[0.96] ${
                           active
                             ? 'bg-[var(--accent-habit)] text-[var(--accent-habit-on)]'
-                            : 'glass-surface text-[var(--text-muted)]'
+                            : 'glass-pill text-[var(--text-muted)]'
                         }`}
                       >
                         {label}
@@ -311,11 +352,11 @@ export function HabitFormSheet({
                       <button
                         type="button"
                         onClick={() => {
-                          void HapticManager.tick();
+                          void HapticManager.stepDown();
                           setWeeklyTarget((v) => Math.max(1, v - 1));
                         }}
                         aria-label="Decrease weekly target"
-                        className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full font-mono text-base font-semibold text-[var(--text-primary)] active:scale-[0.96]"
+                        className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full font-mono text-base font-semibold text-[var(--text-primary)] active:scale-[0.96]"
                       >
                         −
                       </button>
@@ -325,11 +366,11 @@ export function HabitFormSheet({
                       <button
                         type="button"
                         onClick={() => {
-                          void HapticManager.tick();
+                          void HapticManager.stepUp();
                           setWeeklyTarget((v) => Math.min(14, v + 1));
                         }}
                         aria-label="Increase weekly target"
-                        className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full font-mono text-base font-semibold text-[var(--text-primary)] active:scale-[0.96]"
+                        className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full font-mono text-base font-semibold text-[var(--text-primary)] active:scale-[0.96]"
                       >
                         +
                       </button>
@@ -346,7 +387,10 @@ export function HabitFormSheet({
                       <input
                         type="checkbox"
                         checked={applyQuotaThisWeek}
-                        onChange={(e) => setApplyQuotaThisWeek(e.target.checked)}
+                        onChange={(e) => {
+                          void HapticManager.navTick();
+                          setApplyQuotaThisWeek(e.target.checked);
+                        }}
                         className="h-4 w-4 accent-[var(--accent-sand)]"
                       />
                     </label>
@@ -365,176 +409,188 @@ export function HabitFormSheet({
               <button
                 type="button"
                 onClick={() => {
-                  void HapticManager.tick();
+                  void HapticManager.navTick();
                   setCustomizeOpen((prev) => !prev);
                 }}
                 aria-expanded={customizeOpen}
                 className="flex min-h-[44px] w-full cursor-pointer items-center justify-between text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <span>Customize (Optional)</span>
-                {customizeOpen ? (
-                  <ChevronUp className="h-4 w-4" strokeWidth={1.75} />
-                ) : (
-                  <ChevronDown className="h-4 w-4" strokeWidth={1.75} />
-                )}
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    customizeOpen ? 'rotate-180' : 'rotate-0'
+                  }`}
+                  strokeWidth={1.75}
+                />
               </button>
 
-              {customizeOpen && (
-                <div className="glass-surface mt-2 space-y-4 rounded-[24px] p-4">
-                  <div>
-                    <label className="flex min-h-[44px] cursor-pointer items-center justify-between text-[13px] font-medium text-[var(--text-primary)]">
-                      <span>Numerical daily target</span>
-                      <input
-                        type="checkbox"
-                        checked={hasTarget}
-                        onChange={(e) => {
-                          void HapticManager.click();
-                          setHasTarget(e.target.checked);
-                        }}
-                        className="h-4 w-4 accent-[var(--accent-habit)]"
-                      />
-                    </label>
+              {/* Smooth CSS Grid Accordion */}
+              <div
+                className={`grid transition-[grid-template-rows,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  customizeOpen
+                    ? 'grid-rows-[1fr] opacity-100'
+                    : 'grid-rows-[0fr] opacity-0'
+                }`}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="glass-surface mt-2 space-y-4 rounded-[24px] p-4">
+                    <div>
+                      <label className="flex min-h-[44px] cursor-pointer items-center justify-between text-[13px] font-medium text-[var(--text-primary)]">
+                        <span>Numerical daily target</span>
+                        <input
+                          type="checkbox"
+                          checked={hasTarget}
+                          onChange={(e) => {
+                            void (e.target.checked
+                              ? HapticManager.habitCheck()
+                              : HapticManager.uncheck());
+                            setHasTarget(e.target.checked);
+                          }}
+                          className="h-4 w-4 accent-[var(--accent-habit)]"
+                        />
+                      </label>
 
-                    {hasTarget && (
-                      <div className="mt-2 grid grid-cols-3 gap-2">
-                        <div>
-                          <label
-                            htmlFor="habit-target-val"
-                            className="block text-[11px] text-[var(--text-muted)]"
-                          >
-                            Goal
-                          </label>
-                          <input
-                            id="habit-target-val"
-                            type="number"
-                            inputMode="decimal"
-                            min={1}
-                            value={targetValue}
-                            onChange={(e) => setTargetValue(e.target.value)}
-                            className="glass-lens mt-1 min-h-[44px] w-full rounded-[14px] px-2.5 font-mono text-[13px] text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-habit)] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="habit-target-unit"
-                            className="block text-[11px] text-[var(--text-muted)]"
-                          >
-                            Unit
-                          </label>
-                          <input
-                            id="habit-target-unit"
-                            type="text"
-                            value={unit}
-                            onChange={(e) => setUnit(e.target.value)}
-                            placeholder="glasses"
-                            className="glass-lens mt-1 min-h-[44px] w-full rounded-[14px] px-2.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-habit)] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="habit-target-step"
-                            className="block text-[11px] text-[var(--text-muted)]"
-                          >
-                            +Step
-                          </label>
-                          <input
-                            id="habit-target-step"
-                            type="number"
-                            inputMode="decimal"
-                            min={0.5}
-                            step="any"
-                            value={step}
-                            onChange={(e) => setStep(e.target.value)}
-                            className="glass-lens mt-1 min-h-[44px] w-full rounded-[14px] px-2.5 font-mono text-[13px] text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-habit)] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-                        Habit Icon (Optional)
-                      </span>
-                      {icon && (
-                        <button
-                          type="button"
-                          onClick={() => setIcon('')}
-                          className="min-h-[32px] cursor-pointer text-[11px] text-[var(--text-secondary)] underline"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                    <div className="mt-2 grid grid-cols-5 gap-2">
-                      {HABIT_EMOJI_OPTIONS.map((emoji) => {
-                        const active = icon === emoji;
-                        return (
-                          <button
-                            key={emoji}
-                            type="button"
-                            onClick={() => {
-                              void HapticManager.tick();
-                              setIcon(active ? '' : emoji);
-                            }}
-                            className={`flex min-h-[44px] w-full min-w-0 cursor-pointer items-center justify-center rounded-full text-lg transition-all duration-100 active:scale-[0.96] ${
-                              active
-                                ? 'glass-lens ring-2 ring-[var(--accent-habit)]'
-                                : 'glass-surface'
-                            }`}
-                          >
-                            {emoji}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-                        Pastel Tint (Optional)
-                      </span>
-                      {color && (
-                        <button
-                          type="button"
-                          onClick={() => setColor('')}
-                          className="min-h-[32px] cursor-pointer text-[11px] text-[var(--text-secondary)] underline"
-                        >
-                          Default
-                        </button>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      {HABIT_COLOR_OPTIONS.map((hex) => {
-                        const active = color === hex;
-                        return (
-                          <button
-                            key={hex}
-                            type="button"
-                            onClick={() => {
-                              void HapticManager.tick();
-                              setColor(active ? '' : hex);
-                            }}
-                            aria-label={`Select pastel color ${hex}`}
-                            className={`flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full transition-all duration-100 active:scale-[0.96] ${
-                              active
-                                ? 'glass-lens ring-2 ring-[var(--accent-habit)]'
-                                : 'glass-surface'
-                            }`}
-                          >
-                            <span
-                              className="h-5 w-5 rounded-full"
-                              style={{ backgroundColor: hex }}
+                      {hasTarget && (
+                        <div className="mt-2 grid grid-cols-3 gap-2">
+                          <div>
+                            <label
+                              htmlFor="habit-target-val"
+                              className="block text-[11px] text-[var(--text-muted)]"
+                            >
+                              Goal
+                            </label>
+                            <input
+                              id="habit-target-val"
+                              type="number"
+                              inputMode="decimal"
+                              min={1}
+                              value={targetValue}
+                              onChange={(e) => setTargetValue(e.target.value)}
+                              className="glass-pill mt-1 min-h-[44px] w-full rounded-[14px] px-2.5 font-mono text-[13px] text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-habit)] focus:outline-none"
                             />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="habit-target-unit"
+                              className="block text-[11px] text-[var(--text-muted)]"
+                            >
+                              Unit
+                            </label>
+                            <input
+                              id="habit-target-unit"
+                              type="text"
+                              value={unit}
+                              onChange={(e) => setUnit(e.target.value)}
+                              placeholder="glasses"
+                              className="glass-pill mt-1 min-h-[44px] w-full rounded-[14px] px-2.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-habit)] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="habit-target-step"
+                              className="block text-[11px] text-[var(--text-muted)]"
+                            >
+                              +Step
+                            </label>
+                            <input
+                              id="habit-target-step"
+                              type="number"
+                              inputMode="decimal"
+                              min={0.5}
+                              step="any"
+                              value={step}
+                              onChange={(e) => setStep(e.target.value)}
+                              className="glass-pill mt-1 min-h-[44px] w-full rounded-[14px] px-2.5 font-mono text-[13px] text-[var(--text-primary)] tabular-nums focus:border-[var(--accent-habit)] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+                          Habit Icon (Optional)
+                        </span>
+                        {icon && (
+                          <button
+                            type="button"
+                            onClick={() => setIcon('')}
+                            className="min-h-[32px] cursor-pointer text-[11px] text-[var(--text-secondary)] underline"
+                          >
+                            Clear
                           </button>
-                        );
-                      })}
+                        )}
+                      </div>
+                      <div className="mt-2 grid grid-cols-5 gap-2">
+                        {HABIT_EMOJI_OPTIONS.map((emoji) => {
+                          const active = icon === emoji;
+                          return (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => {
+                                void HapticManager.navTick();
+                                setIcon(active ? '' : emoji);
+                              }}
+                              className={`flex min-h-[44px] w-full min-w-0 cursor-pointer items-center justify-center rounded-full text-lg transition-all duration-100 active:scale-[0.96] ${
+                                active
+                                  ? 'glass-pill ring-2 ring-[var(--accent-habit)]'
+                                  : 'glass-surface'
+                              }`}
+                            >
+                              {emoji}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+                          Pastel Tint (Optional)
+                        </span>
+                        {color && (
+                          <button
+                            type="button"
+                            onClick={() => setColor('')}
+                            className="min-h-[32px] cursor-pointer text-[11px] text-[var(--text-secondary)] underline"
+                          >
+                            Default
+                          </button>
+                        )}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {HABIT_COLOR_OPTIONS.map((hex) => {
+                          const active = color === hex;
+                          return (
+                            <button
+                              key={hex}
+                              type="button"
+                              onClick={() => {
+                                void HapticManager.navTick();
+                                setColor(active ? '' : hex);
+                              }}
+                              aria-label={`Select pastel color ${hex}`}
+                              className={`flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full transition-all duration-100 active:scale-[0.96] ${
+                                active
+                                  ? 'glass-pill ring-2 ring-[var(--accent-habit)]'
+                                  : 'glass-surface'
+                              }`}
+                            >
+                              <span
+                                className="h-5 w-5 rounded-full"
+                                style={{ backgroundColor: hex }}
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {isEditing && habit && (
@@ -549,7 +605,7 @@ export function HabitFormSheet({
             )}
           </div>
 
-          {/* Sticky Footer Submit Action (always unobstructed above keyboard) */}
+          {/* Sticky Footer Submit Action */}
           <div className="shrink-0 border-t border-[var(--glass-divider)] px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <button
               type="submit"

@@ -108,6 +108,10 @@ export function validateBackupPayload(raw: unknown): SlateBackupPayload {
           : '21:30',
       hapticsEnabled:
         typeof s.hapticsEnabled === 'boolean' ? s.hapticsEnabled : true,
+      motionMode:
+        s.motionMode === 'reduced' || s.motionMode === 'off'
+          ? s.motionMode
+          : 'fluid',
     }));
 
   return {

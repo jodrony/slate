@@ -5,17 +5,19 @@ import {
   ONBOARDING_STORAGE_KEY,
   WelcomeSheet,
 } from './components/layout/WelcomeSheet';
+import { SettingsProvider } from './context/SettingsContext';
 import { db } from './db/database';
 import { getTodayDateString } from './engine/dates';
-import { useSettings } from './hooks/useSettings';
-import { useTheme } from './hooks/useTheme';
 import { HistoryPage } from './pages/HistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
 import { WeekPage } from './pages/WeekPage';
 
-export function App() {
+const TAB_ORDER: NavTab[] = ['today', 'week', 'history', 'settings'];
+
+function AppContent() {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [tabAnimClass, setTabAnimClass] = useState('');
   const [selectedDate, setSelectedDate] = useState(() => getTodayDateString());
   const [weekSignal, setWeekSignal] = useState<'habits' | 'tasks'>('habits');
   const [onboardingCompleted, setOnboardingCompleted] = useState(
@@ -24,25 +26,34 @@ export function App() {
       localStorage.getItem(ONBOARDING_STORAGE_KEY) === 'true'
   );
 
-  useTheme();
-  useSettings();
-
   const habitsCount = useLiveQuery(() => db.habits.count(), []);
 
   const showWelcome = habitsCount === 0 && !onboardingCompleted;
 
+  const navigateToTab = (nextTab: NavTab) => {
+    if (nextTab === activeTab) return;
+    const prevIdx = TAB_ORDER.indexOf(activeTab);
+    const nextIdx = TAB_ORDER.indexOf(nextTab);
+    setTabAnimClass(nextIdx > prevIdx ? 'animate-slide-right' : 'animate-slide-left');
+    setActiveTab(nextTab);
+  };
+
   const handleOpenWeek = (signal: 'habits' | 'tasks') => {
     setWeekSignal(signal);
-    setActiveTab('week');
+    navigateToTab('week');
   };
 
   const handleOpenDateOnToday = (date: string) => {
     setSelectedDate(date);
-    setActiveTab('today');
+    navigateToTab('today');
   };
 
   return (
-    <AppShell activeTab={activeTab} onSelectTab={setActiveTab}>
+    <AppShell
+      activeTab={activeTab}
+      tabAnimClass={tabAnimClass}
+      onSelectTab={navigateToTab}
+    >
       {activeTab === 'today' && (
         <TodayPage
           selectedDate={selectedDate}
@@ -62,10 +73,19 @@ export function App() {
       )}
       {activeTab === 'settings' && <SettingsPage />}
 
-      {showWelcome && (
-        <WelcomeSheet onComplete={() => setOnboardingCompleted(true)} />
-      )}
+      <WelcomeSheet
+        isOpen={showWelcome}
+        onComplete={() => setOnboardingCompleted(true)}
+      />
     </AppShell>
+  );
+}
+
+export function App() {
+  return (
+    <SettingsProvider>
+      <AppContent />
+    </SettingsProvider>
   );
 }
 

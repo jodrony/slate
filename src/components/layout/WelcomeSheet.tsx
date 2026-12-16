@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import { db } from '../../db/database';
@@ -56,11 +56,43 @@ const STARTER_PRESETS: StarterPreset[] = [
 ];
 
 interface WelcomeSheetProps {
+  isOpen: boolean;
   onComplete: () => void;
 }
 
-export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
-  useRegisterModal(true);
+export function WelcomeSheet({ isOpen, onComplete }: WelcomeSheetProps) {
+  const [rendered, setRendered] = useState(isOpen);
+  const [visible, setVisible] = useState(false);
+
+  useRegisterModal(isOpen);
+
+  useEffect(() => {
+    let rafId = 0;
+    let rafInner = 0;
+    let timerId = 0;
+
+    if (isOpen) {
+      rafId = requestAnimationFrame(() => {
+        setRendered(true);
+        rafInner = requestAnimationFrame(() => {
+          setVisible(true);
+        });
+      });
+    } else {
+      rafId = requestAnimationFrame(() => {
+        setVisible(false);
+        timerId = window.setTimeout(() => {
+          setRendered(false);
+        }, 195);
+      });
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(rafInner);
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [isOpen]);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([
     'walk',
@@ -70,7 +102,7 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
   const [saving, setSaving] = useState(false);
 
   const togglePreset = (id: string) => {
-    void HapticManager.tick();
+    void HapticManager.navTick();
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
@@ -109,14 +141,14 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
       if (newHabits.length > 0) {
         await db.habits.bulkPut(newHabits);
       }
-      void HapticManager.click();
+      void HapticManager.complete100();
       finishOnboarding();
     } finally {
       setSaving(false);
     }
   };
 
-  if (typeof document === 'undefined') {
+  if (typeof document === 'undefined' || !rendered) {
     return null;
   }
 
@@ -125,9 +157,19 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to SLATE"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-canvas)]/75 p-4 backdrop-blur-xl"
+      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-canvas)]/75 p-4 backdrop-blur-xl ${
+        visible
+          ? 'opacity-100 transition-opacity duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+          : 'pointer-events-none opacity-0 transition-opacity duration-[190ms] ease-[cubic-bezier(0.4,0,1,1)]'
+      }`}
     >
-      <div className="glass-surface animate-sheet-up max-h-[88dvh] w-full max-w-[398px] overflow-y-auto overscroll-contain rounded-[32px] p-6">
+      <div
+        className={`glass-surface max-h-[88dvh] w-full max-w-[398px] overflow-y-auto overscroll-contain rounded-[32px] p-6 ${
+          visible
+            ? 'translate-y-0 scale-100 opacity-100 transition-all duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+            : 'translate-y-6 scale-95 opacity-0 transition-all duration-[190ms] ease-[cubic-bezier(0.4,0,1,1)]'
+        }`}
+      >
         <div className="flex flex-col items-center text-center">
           <img
             src="/slate-icon.svg"
@@ -157,7 +199,7 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
                   aria-pressed={selected}
                   className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-all duration-150 active:scale-[0.96] ${
                     selected
-                      ? 'glass-lens text-[var(--accent-habit)] ring-1 ring-[var(--accent-habit)]/50'
+                      ? 'glass-pill text-[var(--accent-habit)] ring-1 ring-[var(--accent-habit)]/50'
                       : 'glass-surface text-[var(--text-secondary)]'
                   }`}
                 >
@@ -176,7 +218,7 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
             type="button"
             disabled={saving}
             onClick={() => {
-              void HapticManager.tick();
+              void HapticManager.navTick();
               finishOnboarding();
             }}
             className="glass-surface min-h-[48px] flex-1 cursor-pointer rounded-full px-4 text-[14px] font-medium text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.97]"

@@ -63,7 +63,7 @@ export function WeeklyQuotaRow({
             type="button"
             onClick={() => onIncrementToday(habit.id, -1, todayValue)}
             aria-label={`Remove 1 session today for ${habit.title}`}
-            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
+            className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
           >
             <Minus className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -73,7 +73,7 @@ export function WeeklyQuotaRow({
           type="button"
           onClick={() => onIncrementToday(habit.id, 1, todayValue)}
           aria-label={`Log session today for ${habit.title}`}
-          className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+          className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
         >
           <Plus className="h-4 w-4" strokeWidth={1.9} />
         </button>

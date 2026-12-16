@@ -16,9 +16,11 @@ import { useTodayData } from '../hooks/useTodayData';
 import { HapticManager } from '../services/haptics';
 import type { DailyTask, Habit } from '../types/models';
 
-type HabitSheetState =
-  | { open: false }
-  | { open: true; habit: Habit | null };
+interface HabitSheetState {
+  open: boolean;
+  habit: Habit | null;
+  formKey: number;
+}
 
 interface TodayPageProps {
   selectedDate: string;
@@ -35,7 +37,11 @@ export function TodayPage({
   const [activeSegment, setActiveSegment] = useState<TodaySegment>('habits');
   const [segmentAnimClass, setSegmentAnimClass] = useState('');
   const [dayAnimClass, setDayAnimClass] = useState('');
-  const [sheetState, setSheetState] = useState<HabitSheetState>({ open: false });
+  const [sheetState, setSheetState] = useState<HabitSheetState>({
+    open: false,
+    habit: null,
+    formKey: 0,
+  });
   const [deletedToastTask, setDeletedToastTask] = useState<DailyTask | null>(
     null
   );
@@ -79,6 +85,15 @@ export function TodayPage({
     };
   }, []);
 
+  const openHabitSheet = (habit: Habit | null) => {
+    void HapticManager.sheetOpen();
+    setSheetState((prev) => ({
+      open: true,
+      habit,
+      formKey: prev.formKey + 1,
+    }));
+  };
+
   const handleSegmentChange = (nextSegment: TodaySegment) => {
     if (nextSegment === activeSegment) return;
     setSegmentAnimClass(
@@ -89,10 +104,11 @@ export function TodayPage({
 
   const handleTopAddAction = () => {
     if (activeSegment === 'habits') {
-      setSheetState({ open: true, habit: null });
+      openHabitSheet(null);
       return;
     }
 
+    void HapticManager.navTick();
     const inputEl = taskInputRef.current;
     if (inputEl) {
       inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -157,7 +173,7 @@ export function TodayPage({
     const dy = touch.clientY - state.startY;
 
     if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      void HapticManager.tick();
+      void HapticManager.navTick();
       if (dx < 0) {
         setDayAnimClass('animate-slide-right');
         onSelectDate(addDays(selectedDate, 1));
@@ -266,10 +282,7 @@ export function TodayPage({
                         onSetValue={(habitId, val) =>
                           void setHabitLogValue(habitId, selectedDate, val)
                         }
-                        onEdit={(habit) => {
-                          void HapticManager.heavy();
-                          setSheetState({ open: true, habit });
-                        }}
+                        onEdit={(habit) => openHabitSheet(habit)}
                       />
                     ))}
                   </div>
@@ -305,10 +318,7 @@ export function TodayPage({
                             currentTodayValue
                           )
                         }
-                        onEdit={(habit) => {
-                          void HapticManager.heavy();
-                          setSheetState({ open: true, habit });
-                        }}
+                        onEdit={(habit) => openHabitSheet(habit)}
                       />
                     ))}
                   </div>
@@ -337,9 +347,10 @@ export function TodayPage({
 
                 <TaskComposer
                   inputRef={taskInputRef}
-                  onAddTask={(title, target) =>
-                    addTask(title, selectedDate, target)
-                  }
+                  onAddTask={async (title, target) => {
+                    void HapticManager.stepUp();
+                    await addTask(title, selectedDate, target);
+                  }}
                 />
 
                 {dayTasks.length > 0 ? (
@@ -388,25 +399,29 @@ export function TodayPage({
         </div>
       )}
 
-      {sheetState.open && (
-        <HabitFormSheet
-          key={sheetState.habit?.id ?? 'new'}
-          habit={sheetState.habit}
-          today={today}
-          selectedDate={selectedDate}
-          onClose={() => setSheetState({ open: false })}
-          onSave={async (input, scheduleChanged) => {
-            if (sheetState.habit) {
-              await updateHabit(sheetState.habit, input, scheduleChanged);
-            } else {
-              await createHabit(input, selectedDate);
-            }
-          }}
-          onArchive={async (habitId) => {
-            await archiveHabit(habitId, today);
-          }}
-        />
-      )}
+      <HabitFormSheet
+        key={sheetState.formKey}
+        isOpen={sheetState.open}
+        habit={sheetState.habit}
+        today={today}
+        selectedDate={selectedDate}
+        onClose={() =>
+          setSheetState((prev) => ({
+            ...prev,
+            open: false,
+          }))
+        }
+        onSave={async (input, scheduleChanged) => {
+          if (sheetState.habit) {
+            await updateHabit(sheetState.habit, input, scheduleChanged);
+          } else {
+            await createHabit(input, selectedDate);
+          }
+        }}
+        onArchive={async (habitId) => {
+          await archiveHabit(habitId, today);
+        }}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   History,
   X,
 } from 'lucide-react';
+import { HapticManager } from '../../services/haptics';
 import type { DailyTask } from '../../types/models';
 
 interface CarryForwardBannerProps {
@@ -41,7 +42,10 @@ export function CarryForwardBanner({
     >
       <button
         type="button"
-        onClick={() => setExpanded((prev) => !prev)}
+        onClick={() => {
+          void HapticManager.navTick();
+          setExpanded((prev) => !prev);
+        }}
         aria-expanded={expanded}
         className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[18px] px-3 py-1.5 text-left transition-transform duration-100 active:scale-[0.98]"
       >
@@ -64,48 +68,58 @@ export function CarryForwardBanner({
         </span>
       </button>
 
-      {expanded && (
-        <ul className="mt-1 divide-y divide-[var(--glass-divider)] border-t border-[var(--accent-sand-border)] px-1.5 pt-1">
-          {candidates.map((task) => (
-            <li
-              key={task.id}
-              className="flex items-center justify-between gap-2 py-2 pl-2"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-medium text-[var(--text-primary)]">
-                  {task.title}
-                </p>
-                {task.target && (
-                  <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                    {task.currentValue ?? 0}/{task.target.targetValue}{' '}
-                    {task.target.unit}
+      {/* Smooth CSS Grid Accordion */}
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <ul className="mt-1 divide-y divide-[var(--glass-divider)] border-t border-[var(--accent-sand-border)] px-1.5 pt-1">
+            {candidates.map((task) => (
+              <li
+                key={task.id}
+                className="flex items-center justify-between gap-2 py-2 pl-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-medium text-[var(--text-primary)]">
+                    {task.title}
                   </p>
-                )}
-              </div>
+                  {task.target && (
+                    <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      {task.currentValue ?? 0}/{task.target.targetValue}{' '}
+                      {task.target.unit}
+                    </p>
+                  )}
+                </div>
 
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onDrop(task.id)}
-                  aria-label={`Dismiss ${task.title}`}
-                  className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
-                >
-                  <X className="h-4 w-4" strokeWidth={1.75} />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void HapticManager.reject();
+                      onDrop(task.id);
+                    }}
+                    aria-label={`Dismiss ${task.title}`}
+                    className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => onMoveToToday(task)}
-                  className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-sand)] px-4 text-[12px] font-semibold text-[var(--accent-sand-on)] transition-transform duration-100 active:scale-[0.96]"
-                >
-                  <span>Move</span>
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <button
+                    type="button"
+                    onClick={() => onMoveToToday(task)}
+                    className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-sand)] px-4 text-[12px] font-semibold text-[var(--accent-sand-on)] transition-transform duration-100 active:scale-[0.96]"
+                  >
+                    <span>Move</span>
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </section>
   );
 }

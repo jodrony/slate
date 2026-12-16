@@ -236,7 +236,7 @@ export function HabitRow({
           type="button"
           onClick={() => onIncrement(habit.id, target.step, value)}
           aria-label={`Add ${target.step} ${target.unit} to ${habit.title}`}
-          className="glass-lens flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2.5 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
+          className="glass-pill flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2.5 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
         >
           +{target.step}
         </button>

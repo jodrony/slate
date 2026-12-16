@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { HoldToDeleteButton } from '../components/habits/HoldToDeleteButton';
 import { ONBOARDING_STORAGE_KEY } from '../components/layout/WelcomeSheet';
+import { useSettingsContext } from '../context/settingsStore';
 import {
   downloadBackupFile,
   importBackupPayload,
@@ -18,18 +19,25 @@ import {
 } from '../db/backup';
 import { db } from '../db/database';
 import { seedDatabaseIfEmpty } from '../db/seed';
-import { useSettings } from '../hooks/useSettings';
-import { useTheme } from '../hooks/useTheme';
+import { useFirstPaintReady } from '../hooks/useFirstPaintReady';
 import { HapticManager } from '../services/haptics';
 import { syncEveningReminder } from '../services/notifications';
+import type { MotionMode } from '../types/models';
 
 type FeedbackState =
   | { type: 'success' | 'error'; message: string }
   | null;
 
+const MOTION_OPTIONS: { id: MotionMode; label: string }[] = [
+  { id: 'fluid', label: 'Fluid' },
+  { id: 'reduced', label: 'Reduced' },
+  { id: 'off', label: 'Off' },
+];
+
 export function SettingsPage() {
-  const { theme, setTheme } = useTheme();
-  const { settings, isNative, updateSettings } = useSettings();
+  const { settings, isNative, updateSettings, theme, setTheme } =
+    useSettingsContext();
+  const transitionsReady = useFirstPaintReady();
   const habitsCount = useLiveQuery(() => db.habits.count(), [], 0);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -39,23 +47,28 @@ export function SettingsPage() {
   );
 
   const hapticsEnabled = settings.hapticsEnabled ?? true;
+  const motionMode: MotionMode = settings.motionMode ?? 'fluid';
+  const motionIndex = Math.max(
+    0,
+    MOTION_OPTIONS.findIndex((m) => m.id === motionMode)
+  );
 
   const handleToggleHaptics = async () => {
     const nextEnabled = !hapticsEnabled;
     HapticManager.setEnabled(nextEnabled);
     await updateSettings({ hapticsEnabled: nextEnabled });
     if (nextEnabled) {
-      void HapticManager.click();
+      void HapticManager.habitCheck();
     }
   };
 
   const handleToggleReminder = async () => {
     const nextEnabled = !settings.reminderEnabled;
-    void HapticManager.click();
+    void (nextEnabled ? HapticManager.habitCheck() : HapticManager.uncheck());
     await updateSettings({ reminderEnabled: nextEnabled });
     const res = await syncEveningReminder(nextEnabled, settings.reminderTime);
     if (res.status === 'denied') {
-      void HapticManager.warning();
+      void HapticManager.reject();
       setReminderStatusNote('Notification permission denied in Android settings.');
     } else {
       setReminderStatusNote(null);
@@ -64,6 +77,7 @@ export function SettingsPage() {
 
   const handleReminderTimeChange = async (nextTime: string) => {
     if (!nextTime) return;
+    void HapticManager.navTick();
     await updateSettings({ reminderTime: nextTime });
     if (settings.reminderEnabled) {
       await syncEveningReminder(true, nextTime);
@@ -73,13 +87,13 @@ export function SettingsPage() {
   const handleExport = async () => {
     try {
       const filename = await downloadBackupFile();
-      void HapticManager.click();
+      void HapticManager.habitCheck();
       setBackupFeedback({
         type: 'success',
         message: `Exported ${filename}`,
       });
     } catch {
-      void HapticManager.warning();
+      void HapticManager.reject();
       setBackupFeedback({
         type: 'error',
         message: 'Could not export backup file.',
@@ -97,13 +111,13 @@ export function SettingsPage() {
       const parsed: unknown = JSON.parse(text);
       const summary = await importBackupPayload(parsed);
       localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-      void HapticManager.success();
+      void HapticManager.complete100();
       setBackupFeedback({
         type: 'success',
         message: `Restored ${summary.habitsCount} habits · ${summary.tasksCount} tasks`,
       });
     } catch (err) {
-      void HapticManager.warning();
+      void HapticManager.reject();
       setBackupFeedback({
         type: 'error',
         message:
@@ -115,7 +129,7 @@ export function SettingsPage() {
   const handleLoadSampleData = async () => {
     await seedDatabaseIfEmpty();
     localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-    void HapticManager.click();
+    void HapticManager.habitCheck();
     setBackupFeedback({
       type: 'success',
       message: 'Sample habits and tasks loaded.',
@@ -139,7 +153,7 @@ export function SettingsPage() {
         </h1>
       </header>
 
-      {/* Appearance & Haptics */}
+      {/* Appearance, Motion & Haptics */}
       <section aria-label="Appearance" className="space-y-2">
         <h2 className="px-1 text-[14px] font-semibold text-[var(--text-secondary)]">
           Appearance
@@ -157,16 +171,18 @@ export function SettingsPage() {
             >
               <span
                 aria-hidden="true"
-                className={`glass-lens pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  theme === 'light' ? 'translate-x-full' : 'translate-x-0'
-                }`}
+                className={`glass-pill pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full ${
+                  transitionsReady
+                    ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : ''
+                } ${theme === 'light' ? 'translate-x-full' : 'translate-x-0'}`}
               />
               <button
                 type="button"
                 role="tab"
                 aria-selected={theme === 'dark'}
                 onClick={() => {
-                  if (theme !== 'dark') void HapticManager.click();
+                  if (theme !== 'dark') void HapticManager.navTick();
                   void setTheme('dark');
                 }}
                 className={`relative z-10 flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-colors ${
@@ -183,7 +199,7 @@ export function SettingsPage() {
                 role="tab"
                 aria-selected={theme === 'light'}
                 onClick={() => {
-                  if (theme !== 'light') void HapticManager.click();
+                  if (theme !== 'light') void HapticManager.navTick();
                   void setTheme('light');
                 }}
                 className={`relative z-10 flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-colors ${
@@ -195,6 +211,52 @@ export function SettingsPage() {
                 <Sun className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>Light</span>
               </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <span className="text-[15px] font-medium text-[var(--text-primary)]">
+              Motion
+            </span>
+
+            <div
+              role="tablist"
+              aria-label="Motion mode"
+              className="glass-surface relative grid w-48 grid-cols-3 rounded-full p-1 sm:w-52"
+            >
+              <span
+                aria-hidden="true"
+                className={`glass-pill pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full ${
+                  transitionsReady
+                    ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : ''
+                }`}
+                style={{
+                  transform: `translateX(${motionIndex * 100}%)`,
+                }}
+              />
+              {MOTION_OPTIONS.map(({ id, label }) => {
+                const active = motionMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      if (!active) void HapticManager.navTick();
+                      void updateSettings({ motionMode: id });
+                    }}
+                    className={`relative z-10 flex min-h-[40px] min-w-0 cursor-pointer items-center justify-center rounded-full px-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? 'text-[var(--text-primary)]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -215,16 +277,20 @@ export function SettingsPage() {
               aria-checked={hapticsEnabled}
               aria-label="Toggle tactile haptics"
               onClick={() => void handleToggleHaptics()}
-              className={`relative flex h-[32px] w-[54px] cursor-pointer items-center rounded-full p-1 transition-colors duration-200 ${
+              className={`relative flex h-[32px] w-[54px] cursor-pointer items-center rounded-full p-1 ${
+                transitionsReady ? 'transition-colors duration-200' : ''
+              } ${
                 hapticsEnabled
                   ? 'bg-[var(--accent-habit)]'
                   : 'bg-[var(--glass-track)]'
               }`}
             >
               <span
-                className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  hapticsEnabled ? 'translate-x-[22px]' : 'translate-x-0'
-                }`}
+                className={`h-6 w-6 rounded-full bg-white shadow-sm ${
+                  transitionsReady
+                    ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : ''
+                } ${hapticsEnabled ? 'translate-x-[22px]' : 'translate-x-0'}`}
               />
             </button>
           </div>
@@ -262,14 +328,20 @@ export function SettingsPage() {
               aria-checked={settings.reminderEnabled}
               aria-label="Toggle evening reminder"
               onClick={() => void handleToggleReminder()}
-              className={`relative flex h-[32px] w-[54px] cursor-pointer items-center rounded-full p-1 transition-colors duration-200 ${
+              className={`relative flex h-[32px] w-[54px] cursor-pointer items-center rounded-full p-1 ${
+                transitionsReady ? 'transition-colors duration-200' : ''
+              } ${
                 settings.reminderEnabled
                   ? 'bg-[var(--accent-habit)]'
                   : 'bg-[var(--glass-track)]'
               }`}
             >
               <span
-                className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`h-6 w-6 rounded-full bg-white shadow-sm ${
+                  transitionsReady
+                    ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : ''
+                } ${
                   settings.reminderEnabled ? 'translate-x-[22px]' : 'translate-x-0'
                 }`}
               />
@@ -288,7 +360,7 @@ export function SettingsPage() {
               type="time"
               value={settings.reminderTime}
               onChange={(e) => void handleReminderTimeChange(e.target.value)}
-              className="glass-lens min-h-[44px] rounded-full px-3.5 font-mono text-[13px] font-medium text-[var(--text-primary)] tabular-nums focus:outline-none"
+              className="glass-pill min-h-[44px] rounded-full px-3.5 font-mono text-[13px] font-medium text-[var(--text-primary)] tabular-nums focus:outline-none"
             />
           </div>
         </div>
@@ -315,20 +387,23 @@ export function SettingsPage() {
             <span className="text-[15px] font-medium text-[var(--text-primary)]">
               Export Backup
             </span>
-            <span className="glass-lens flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-habit)]">
+            <span className="glass-pill flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-habit)]">
               <Upload className="h-4 w-4" strokeWidth={1.75} />
             </span>
           </button>
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => {
+              void HapticManager.navTick();
+              fileInputRef.current?.click();
+            }}
             className="flex min-h-[58px] w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-transform duration-100 active:scale-[0.98]"
           >
             <span className="text-[15px] font-medium text-[var(--text-primary)]">
               Import Backup
             </span>
-            <span className="glass-lens flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-task)]">
+            <span className="glass-pill flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-task)]">
               <Download className="h-4 w-4" strokeWidth={1.75} />
             </span>
           </button>
@@ -342,7 +417,7 @@ export function SettingsPage() {
               <span className="text-[15px] font-medium text-[var(--text-primary)]">
                 Load sample data
               </span>
-              <span className="glass-lens flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-sand)]">
+              <span className="glass-pill flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-sand)]">
                 <Sparkles className="h-4 w-4" strokeWidth={1.75} />
               </span>
             </button>

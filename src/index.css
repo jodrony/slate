@@ -79,8 +79,10 @@
     0 14px 32px -8px rgba(0, 0, 0, 0.62);
 
   /* Sheet & Dividers */
-  --glass-backdrop: blur(24px) saturate(175%);
-  --glass-sheet-bg: rgba(18, 21, 29, 0.84);
+  --glass-backdrop: blur(12px) saturate(155%);
+  --glass-pill-inner-bg: rgba(255, 255, 255, 0.09);
+  --glass-pill-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px -4px rgba(0, 0, 0, 0.4);
+  --glass-sheet-bg: rgba(18, 21, 29, 0.88);
   --glass-divider: rgba(255, 255, 255, 0.08);
   --glass-track: rgba(255, 255, 255, 0.10);
   --check-ring-border: rgba(255, 255, 255, 0.13);
@@ -140,7 +142,9 @@
     0 6px 16px -4px rgba(185, 56, 56, 0.12);
 
   /* Tier 1: True Translucent Crystal Glass (.glass-surface) */
-  --glass-backdrop: blur(26px) saturate(190%);
+  --glass-backdrop: blur(12px) saturate(155%);
+  --glass-pill-inner-bg: rgba(255, 255, 255, 0.72);
+  --glass-pill-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 4px 12px -4px rgba(30, 58, 95, 0.12);
   --glass-bg: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.68) 0%,
@@ -247,8 +251,8 @@
   .glass-lens {
     position: relative;
     background: var(--glass-lens-bg);
-    backdrop-filter: blur(28px) saturate(190%) brightness(1.08);
-    -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.08);
+    backdrop-filter: blur(18px) saturate(175%);
+    -webkit-backdrop-filter: blur(18px) saturate(175%);
     box-shadow: var(--glass-lens-shadow);
   }
 
@@ -273,13 +277,11 @@
     mask-composite: exclude;
   }
 
-  /* Alias for nested secondary glass chips */
+  /* Inner chips sitting inside already-blurred .glass-surface cards (no stacked blur) */
   .glass-pill {
     position: relative;
-    background: var(--glass-lens-bg);
-    backdrop-filter: blur(24px) saturate(175%);
-    -webkit-backdrop-filter: blur(24px) saturate(175%);
-    box-shadow: var(--glass-lens-shadow);
+    background: var(--glass-pill-inner-bg);
+    box-shadow: var(--glass-pill-inner-shadow);
   }
 
   .glass-pill::before {
@@ -302,8 +304,8 @@
     border-top: 1px solid rgba(255, 255, 255, 0.24);
     border-left: 1px solid var(--glass-border);
     border-right: 1px solid var(--glass-border);
-    backdrop-filter: blur(32px) saturate(180%);
-    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(175%);
+    -webkit-backdrop-filter: blur(18px) saturate(175%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.34),
       0 -16px 48px rgba(0, 0, 0, 0.42);
@@ -461,8 +463,44 @@
   animation: slate-sparkle-float 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes slate-fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .animate-sheet-up {
   animation: slate-sheet-up 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+:root[data-motion="reduced"] .animate-slide-right,
+:root[data-motion="reduced"] .animate-slide-left {
+  animation: slate-fade-only 120ms ease-out both;
+}
+
+:root[data-motion="reduced"] .animate-sheen-sweep,
+:root[data-motion="reduced"] .animate-halo-pulse,
+:root[data-motion="reduced"] .animate-sparkle-float,
+:root[data-motion="reduced"] .animate-check-ripple {
+  display: none !important;
+}
+
+:root[data-motion="reduced"] .animate-check-draw,
+:root[data-motion="reduced"] .animate-check-pop {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @media (prefers-reduced-transparency: reduce) {

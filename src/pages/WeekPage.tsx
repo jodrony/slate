@@ -78,7 +78,7 @@ export function WeekPage({
   const isCurrentWeek = weekMonday === currentWeekMonday;
 
   const stepWeek = (deltaDays: number) => {
-    void HapticManager.tick();
+    void HapticManager.navTick();
     setSlideAnim(deltaDays < 0 ? 'animate-slide-left' : 'animate-slide-right');
     setWeekMonday((m) => addDays(m, deltaDays));
   };
@@ -96,7 +96,7 @@ export function WeekPage({
             <button
               type="button"
               onClick={() => {
-                void HapticManager.tick();
+                void HapticManager.navTick();
                 setSlideAnim(
                   weekMonday < currentWeekMonday
                     ? 'animate-slide-right'

@@ -34,7 +34,11 @@ function isEditableFocused(): boolean {
   return (el as HTMLElement).isContentEditable === true;
 }
 
-export function useDockHidden(): boolean {
+export function useViewportState(): {
+  modalOpen: boolean;
+  keyboardOpen: boolean;
+  dockHidden: boolean;
+} {
   const [modalOpen, setModalOpen] = useState(() => activeModalCount > 0);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
@@ -95,5 +99,13 @@ export function useDockHidden(): boolean {
     };
   }, [evaluateKeyboard]);
 
-  return modalOpen || keyboardOpen;
+  return {
+    modalOpen,
+    keyboardOpen,
+    dockHidden: modalOpen || keyboardOpen,
+  };
+}
+
+export function useDockHidden(): boolean {
+  return useViewportState().dockHidden;
 }

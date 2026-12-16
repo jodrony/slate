@@ -2,6 +2,7 @@ import type {
   DailyHabitConsistency,
   DailyTaskExecution,
 } from '../../engine/analytics';
+import { useFirstPaintReady } from '../../hooks/useFirstPaintReady';
 import { HapticManager } from '../../services/haptics';
 
 export type TodaySegment = 'habits' | 'todo';
@@ -21,6 +22,8 @@ export function TodaySegmentedControl({
   taskExecution,
   carryForwardCount,
 }: TodaySegmentedControlProps) {
+  const transitionsReady = useFirstPaintReady();
+
   const habitSummary = habitConsistency.hasScheduledHabits
     ? `${habitConsistency.percentage}%`
     : '—';
@@ -35,12 +38,14 @@ export function TodaySegmentedControl({
       aria-label="Today focus view"
       className="glass-surface relative grid grid-cols-2 rounded-full p-1"
     >
-      {/* Gliding Frosted Inner Pill */}
+      {/* Gliding Frosted Inner Pill (no transition on first paint) */}
       <span
         aria-hidden="true"
-        className={`glass-lens pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          activeSegment === 'todo' ? 'translate-x-full' : 'translate-x-0'
-        }`}
+        className={`glass-lens pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full ${
+          transitionsReady
+            ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+            : ''
+        } ${activeSegment === 'todo' ? 'translate-x-full' : 'translate-x-0'}`}
       />
 
       <button
@@ -49,7 +54,7 @@ export function TodaySegmentedControl({
         aria-selected={activeSegment === 'habits'}
         onClick={() => {
           if (activeSegment !== 'habits') {
-            void HapticManager.tick();
+            void HapticManager.navTick();
           }
           onChange('habits');
         }}
@@ -81,7 +86,7 @@ export function TodaySegmentedControl({
         aria-selected={activeSegment === 'todo'}
         onClick={() => {
           if (activeSegment !== 'todo') {
-            void HapticManager.tick();
+            void HapticManager.navTick();
           }
           onChange('todo');
         }}

@@ -16,11 +16,7 @@ import {
   resolveScheduleForDate,
   upsertScheduleRule,
 } from '../engine/schedules';
-import {
-  HapticManager,
-  triggerLightImpact,
-  triggerSuccessHaptic,
-} from '../services/haptics';
+import { HapticManager } from '../services/haptics';
 import type {
   DailyTask,
   Habit,
@@ -155,7 +151,18 @@ export function useTodayData(selectedDate: string, today: string) {
   }, [selectedDate, today, yesterday, relevantTasks, dismissedCarryIds]);
 
   const setHabitLogValue = useCallback(
-    async (habitId: string, date: string, value: number) => {
+    async (
+      habitId: string,
+      date: string,
+      value: number,
+      hapticEvent:
+        | 'habitCheck'
+        | 'uncheck'
+        | 'stepUp'
+        | 'stepDown'
+        | 'quotaAdd'
+        | 'none' = 'stepUp'
+    ) => {
       const clamped = Math.max(0, Number.isFinite(value) ? value : 0);
       const logId = `${habitId}_${date}`;
       await db.habitLogs.put({
@@ -165,7 +172,6 @@ export function useTodayData(selectedDate: string, today: string) {
         value: clamped,
       });
 
-      void triggerLightImpact();
       const simulatedLogs = [
         ...weekLogs.filter((l) => l.id !== logId),
         { id: logId, habitId, date, value: clamped },
@@ -180,7 +186,7 @@ export function useTodayData(selectedDate: string, today: string) {
         nextConsistency.percentage === 100 &&
         habitConsistency.percentage < 100
       ) {
-        void triggerSuccessHaptic();
+        void HapticManager.complete100();
         return;
       }
 
@@ -197,8 +203,13 @@ export function useTodayData(selectedDate: string, today: string) {
           date
         );
         if (prevQuota && nextQuota && !prevQuota.isComplete && nextQuota.isComplete) {
-          void triggerSuccessHaptic();
+          void HapticManager.complete100();
+          return;
         }
+      }
+
+      if (hapticEvent !== 'none') {
+        void HapticManager[hapticEvent]();
       }
     },
     [habits, weekLogs, habitConsistency.percentage]
@@ -207,17 +218,39 @@ export function useTodayData(selectedDate: string, today: string) {
   const toggleBinaryHabit = useCallback(
     async (habitId: string, date: string, currentValue: number) => {
       const nextValue = currentValue >= 1 ? 0 : 1;
-      await setHabitLogValue(habitId, date, nextValue);
+      await setHabitLogValue(
+        habitId,
+        date,
+        nextValue,
+        nextValue >= 1 ? 'habitCheck' : 'uncheck'
+      );
     },
     [setHabitLogValue]
   );
 
   const incrementHabitLog = useCallback(
-    async (habitId: string, date: string, delta: number, currentValue: number) => {
+    async (
+      habitId: string,
+      date: string,
+      delta: number,
+      currentValue: number
+    ) => {
       const next = Math.max(0, Math.round((currentValue + delta) * 1000) / 1000);
-      await setHabitLogValue(habitId, date, next);
+      const targetHabit = habits.find((h) => h.id === habitId);
+      const isQuota =
+        targetHabit &&
+        resolveScheduleForDate(targetHabit, date)?.type === 'weekly_quota';
+
+      const hapticEvent =
+        delta > 0
+          ? isQuota
+            ? 'quotaAdd'
+            : 'stepUp'
+          : 'stepDown';
+
+      await setHabitLogValue(habitId, date, next, hapticEvent);
     },
-    [setHabitLogValue]
+    [habits, setHabitLogValue]
   );
 
   const createHabit = useCallback(
@@ -290,7 +323,6 @@ export function useTodayData(selectedDate: string, today: string) {
   const toggleTask = useCallback(
     async (task: DailyTask) => {
       if (task.status === 'carried_over') return;
-      void triggerLightImpact();
 
       let nextStatus: DailyTask['status'];
       let nextValue = task.currentValue;
@@ -321,16 +353,23 @@ export function useTodayData(selectedDate: string, today: string) {
         nextExec.percentage === 100 &&
         taskExecution.percentage < 100
       ) {
-        void triggerSuccessHaptic();
+        void HapticManager.complete100();
+      } else if (nextStatus === 'completed') {
+        void HapticManager.taskDone();
+      } else {
+        void HapticManager.uncheck();
       }
     },
     [relevantTasks, taskExecution.percentage]
   );
 
   const setTaskValue = useCallback(
-    async (task: DailyTask, value: number) => {
+    async (
+      task: DailyTask,
+      value: number,
+      hapticEvent: 'stepUp' | 'stepDown' | 'none' = 'stepUp'
+    ) => {
       if (task.status === 'carried_over' || !task.target) return;
-      void triggerLightImpact();
       const clamped = Math.max(0, Number.isFinite(value) ? value : 0);
       const nextStatus: DailyTask['status'] =
         clamped >= task.target.targetValue ? 'completed' : 'pending';
@@ -350,7 +389,9 @@ export function useTodayData(selectedDate: string, today: string) {
         nextExec.percentage === 100 &&
         taskExecution.percentage < 100
       ) {
-        void triggerSuccessHaptic();
+        void HapticManager.complete100();
+      } else if (hapticEvent !== 'none') {
+        void HapticManager[hapticEvent]();
       }
     },
     [relevantTasks, taskExecution.percentage]
@@ -361,22 +402,24 @@ export function useTodayData(selectedDate: string, today: string) {
       if (task.status === 'carried_over' || !task.target) return;
       const current = task.currentValue ?? 0;
       const next = Math.max(0, Math.round((current + delta) * 1000) / 1000);
-      await setTaskValue(task, next);
+      await setTaskValue(task, next, delta >= 0 ? 'stepUp' : 'stepDown');
     },
     [setTaskValue]
   );
 
   const deleteTask = useCallback(async (taskId: string) => {
+    void HapticManager.reject();
     await db.tasks.delete(taskId);
   }, []);
 
   const restoreTask = useCallback(async (task: DailyTask) => {
+    void HapticManager.taskDone();
     await db.tasks.put(task);
   }, []);
 
   const moveTaskToToday = useCallback(
     async (task: DailyTask) => {
-      void HapticManager.heavy();
+      void HapticManager.confirmHeavy();
       const { updatedOriginal, newTask } = carryTaskForward(task, today);
       await db.transaction('rw', db.tasks, async () => {
         await db.tasks.put(updatedOriginal);
