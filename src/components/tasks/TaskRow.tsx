@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { calculateNumericalProgress } from '../../engine/analytics';
 import type { DailyTask } from '../../types/models';
 
@@ -9,6 +9,26 @@ interface TaskRowProps {
   onIncrement: (task: DailyTask, delta: number) => void;
   onSetValue: (task: DailyTask, value: number) => void;
   onDelete: (task: DailyTask) => void;
+}
+
+function AnimatedTaskCheckSvg() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="h-3.5 w-3.5"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3.2 8.4L6.4 11.4L12.8 4.8"
+        stroke="currentColor"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="animate-check-draw"
+      />
+    </svg>
+  );
 }
 
 export function TaskRow({
@@ -99,13 +119,23 @@ export function TaskRow({
             )}
             <span
               aria-hidden="true"
-              className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.75px] transition-all duration-150 ${
-                isCompleted
-                  ? 'border-[var(--accent-task)] bg-[var(--accent-task)] text-[var(--accent-task-on)]'
-                  : 'border-[var(--glass-border)] bg-[var(--glass-track)]'
+              className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-all duration-150 ${
+                isCompleted ? 'animate-check-pop' : ''
               }`}
+              style={
+                isCompleted
+                  ? {
+                      borderColor: 'var(--accent-task)',
+                      backgroundColor: 'var(--accent-task)',
+                      color: 'var(--accent-task-on)',
+                    }
+                  : {
+                      borderColor: 'var(--check-ring-border)',
+                      backgroundColor: 'var(--check-ring-bg)',
+                    }
+              }
             >
-              {isCompleted && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+              {isCompleted && <AnimatedTaskCheckSvg />}
             </span>
           </span>
 
@@ -156,20 +186,45 @@ export function TaskRow({
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <button
           type="button"
-          onClick={() => onToggle(task)}
+          onClick={() => {
+            if (!isCompleted) {
+              setRippleKey((k) => k + 1);
+            }
+            onToggle(task);
+          }}
           aria-label={`Toggle completion for ${task.title}`}
           aria-pressed={isCompleted}
           className="-ml-2 flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform duration-100 active:scale-[0.96]"
         >
-          <span
-            aria-hidden="true"
-            className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.75px] transition-all duration-150 ${
-              isCompleted
-                ? 'border-[var(--accent-task)] bg-[var(--accent-task)] text-[var(--accent-task-on)]'
-                : 'border-[var(--accent-task)] bg-[var(--glass-track)]'
-            }`}
-          >
-            {isCompleted && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+          <span className="relative flex h-[26px] w-[26px] items-center justify-center">
+            {rippleKey > 0 && isCompleted && (
+              <span
+                key={rippleKey}
+                aria-hidden="true"
+                className="animate-check-ripple pointer-events-none absolute inset-0 rounded-full"
+                style={{ border: '2px solid var(--accent-task)' }}
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-all duration-150 ${
+                isCompleted ? 'animate-check-pop' : ''
+              }`}
+              style={
+                isCompleted
+                  ? {
+                      borderColor: 'var(--accent-task)',
+                      backgroundColor: 'var(--accent-task)',
+                      color: 'var(--accent-task-on)',
+                    }
+                  : {
+                      borderColor: 'var(--accent-task)',
+                      backgroundColor: 'var(--check-ring-bg)',
+                    }
+              }
+            >
+              {isCompleted && <AnimatedTaskCheckSvg />}
+            </span>
           </span>
         </button>
 
@@ -183,7 +238,7 @@ export function TaskRow({
           >
             {task.title}
           </p>
-          <div className="mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-[var(--glass-track)]">
+          <div className="mt-1.5 h-1.5 w-16 overflow-hidden rounded-full bg-[var(--glass-track)] sm:w-20">
             <div
               className="h-full rounded-full bg-[var(--accent-task)] transition-[width] duration-200"
               style={{ width: `${progress.percentage}%` }}
@@ -219,7 +274,7 @@ export function TaskRow({
             type="button"
             onClick={startInlineEdit}
             aria-label={`Edit ${task.title} progress (${currentValue} of ${target.targetValue} ${target.unit})`}
-            className="flex min-h-[44px] min-w-[44px] max-w-[116px] cursor-pointer items-center justify-center rounded-full px-2 font-mono text-[12px] font-medium text-[var(--text-secondary)] tabular-nums transition-all duration-100 hover:bg-[var(--glass-track)] active:scale-[0.96]"
+            className="flex min-h-[44px] min-w-[44px] max-w-[clamp(76px,26vw,116px)] cursor-pointer items-center justify-center rounded-full px-1.5 font-mono text-[12px] font-medium text-[var(--text-secondary)] tabular-nums transition-all duration-100 hover:bg-[var(--glass-track)] active:scale-[0.96]"
           >
             <span className="truncate">
               <span className="text-[var(--text-primary)]">{currentValue}</span>/
@@ -232,7 +287,7 @@ export function TaskRow({
           type="button"
           onClick={() => onIncrement(task, target.step)}
           aria-label={`Add ${target.step} ${target.unit} to ${task.title}`}
-          className="glass-lens flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-3 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
+          className="glass-lens flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2.5 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
         >
           +{target.step}
         </button>

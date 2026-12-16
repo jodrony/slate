@@ -18,7 +18,7 @@
 - **Luminous Atmospheric Pastel Backdrop (`fixed`, 60fps-safe):**
   - A `fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] pointer-events-none overflow-hidden` layer sits behind scrolling surfaces and blurs (`filter: blur(64px)`) once on a static layer so glass cards refract genuine pastel depth at 60fps:
     - **Dark Mode (Default — Smoked Liquid Glass):** Velvety obsidian-indigo canvas (`#0B0D13`) with soft overlapping radial pastel blooms: misty sage (`rgba(148, 206, 188, 0.22)`), dusty periwinkle sky (`rgba(155, 184, 238, 0.20)`), soft lavender-mist (`rgba(193, 179, 230, 0.14)`), and warm peach-sand (`rgba(232, 192, 158, 0.14)`).
-    - **Light Mode (Crisp iOS Frosted Crystal):** Cool pearl-mist canvas (`#E6ECF4`) over `#DCE2EC` outer frame with luminous pastel blooms: mist sage (`rgba(116, 196, 173, 0.34)`), sky periwinkle (`rgba(130, 168, 232, 0.32)`), soft lavender (`rgba(176, 158, 226, 0.24)`), and warm cream-peach (`rgba(238, 198, 162, 0.24)`).
+    - **Light Mode (Crisp iOS Frosted Crystal):** Airy pearl-sky canvas (`#EEF3F9`) over `#E2E8F2` outer frame with dreamy pastel ambient light washes: soft mint-sage (`rgba(120, 210, 185, 0.42)`), pastel sky (`rgba(130, 178, 245, 0.40)`), soft lilac-mist (`rgba(186, 168, 240, 0.30)`), and warm sunlit peach (`rgba(248, 204, 170, 0.32)`).
 - **Dynamic Viewport & Safe Areas:** Always `min-h-[100dvh]`, `overscroll-behavior-y: none`, top safe-area inset (`env(safe-area-inset-top)`), and `pb-32` (`calc(8rem + env(safe-area-inset-bottom))`) scroll clearance past the floating bottom dock.
 - **Floating Bottom Tab Dock + Dissolve Scrim:**
   - Floating `.glass-lens` capsule (`rounded-full`, `z-40`, `pb-[calc(0.875rem+env(safe-area-inset-bottom))]`), backed by a non-blocking bottom gradient scrim (`linear-gradient(to top, var(--bg-canvas) 42%, transparent 100%)`) so scrolling content dissolves smoothly behind the lens.
@@ -34,8 +34,8 @@
 
 | Role | Dark (Obsidian-Indigo) | Light (Frosted Crystal) | CSS Variable |
 |---|---|---|---|
-| Desktop Outer Backdrop | `#07090D` | `#DCE2EC` | `--bg-frame` |
-| App Canvas Base | `#0B0D13` | `#E6ECF4` | `--bg-canvas` |
+| Desktop Outer Backdrop | `#07090D` | `#E2E8F2` | `--bg-frame` |
+| App Canvas Base | `#0B0D13` | `#EEF3F9` | `--bg-canvas` |
 | Primary Text | `#F4F6FA` | `#0F172A` | `--text-primary` |
 | Secondary Text | `#B5BDCA` | `#475569` | `--text-secondary` |
 | Muted / Meta Text | `#8A93A5` | `#64748B` | `--text-muted` |

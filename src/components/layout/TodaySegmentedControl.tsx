@@ -2,6 +2,7 @@ import type {
   DailyHabitConsistency,
   DailyTaskExecution,
 } from '../../engine/analytics';
+import { HapticManager } from '../../services/haptics';
 
 export type TodaySegment = 'habits' | 'todo';
 
@@ -46,8 +47,13 @@ export function TodaySegmentedControl({
         type="button"
         role="tab"
         aria-selected={activeSegment === 'habits'}
-        onClick={() => onChange('habits')}
-        className={`relative z-10 flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[14px] font-semibold tracking-[-0.01em] transition-colors duration-150 active:scale-[0.98] ${
+        onClick={() => {
+          if (activeSegment !== 'habits') {
+            void HapticManager.tick();
+          }
+          onChange('habits');
+        }}
+        className={`relative z-10 flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-[14px] font-semibold tracking-[-0.01em] transition-colors duration-150 active:scale-[0.98] ${
           activeSegment === 'habits'
             ? 'text-[var(--text-primary)]'
             : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
@@ -73,8 +79,13 @@ export function TodaySegmentedControl({
         type="button"
         role="tab"
         aria-selected={activeSegment === 'todo'}
-        onClick={() => onChange('todo')}
-        className={`relative z-10 flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[14px] font-semibold tracking-[-0.01em] transition-colors duration-150 active:scale-[0.98] ${
+        onClick={() => {
+          if (activeSegment !== 'todo') {
+            void HapticManager.tick();
+          }
+          onChange('todo');
+        }}
+        className={`relative z-10 flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-[14px] font-semibold tracking-[-0.01em] transition-colors duration-150 active:scale-[0.98] ${
           activeSegment === 'todo'
             ? 'text-[var(--text-primary)]'
             : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'

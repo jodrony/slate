@@ -22,7 +22,7 @@ export function useTheme() {
     if (metaTheme) {
       metaTheme.setAttribute(
         'content',
-        theme === 'dark' ? '#0b0d13' : '#e6ecf4'
+        theme === 'dark' ? '#0b0d13' : '#eef3f9'
       );
     }
 

@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import { db } from '../../db/database';
 import { getMondayOfWeek, getTodayDateString } from '../../engine/dates';
+import { useRegisterModal } from '../../hooks/useViewportAndModal';
+import { HapticManager } from '../../services/haptics';
 import type { Habit, NumericalTarget, ScheduleRule } from '../../types/models';
 
 export const ONBOARDING_STORAGE_KEY = 'slate_onboarding_completed';
@@ -57,6 +60,8 @@ interface WelcomeSheetProps {
 }
 
 export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
+  useRegisterModal(true);
+
   const [selectedIds, setSelectedIds] = useState<string[]>([
     'walk',
     'water',
@@ -65,6 +70,7 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
   const [saving, setSaving] = useState(false);
 
   const togglePreset = (id: string) => {
+    void HapticManager.tick();
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
@@ -103,20 +109,25 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
       if (newHabits.length > 0) {
         await db.habits.bulkPut(newHabits);
       }
+      void HapticManager.click();
       finishOnboarding();
     } finally {
       setSaving(false);
     }
   };
 
-  return (
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to SLATE"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-canvas)]/75 p-4 backdrop-blur-xl"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-canvas)]/75 p-4 backdrop-blur-xl"
     >
-      <div className="glass-surface w-full max-w-[398px] rounded-[32px] p-6">
+      <div className="glass-surface animate-sheet-up max-h-[88dvh] w-full max-w-[398px] overflow-y-auto overscroll-contain rounded-[32px] p-6">
         <div className="flex flex-col items-center text-center">
           <img
             src="/slate-icon.svg"
@@ -164,7 +175,10 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
           <button
             type="button"
             disabled={saving}
-            onClick={finishOnboarding}
+            onClick={() => {
+              void HapticManager.tick();
+              finishOnboarding();
+            }}
             className="glass-surface min-h-[48px] flex-1 cursor-pointer rounded-full px-4 text-[14px] font-medium text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.97]"
           >
             Start Empty
@@ -179,6 +193,7 @@ export function WelcomeSheet({ onComplete }: WelcomeSheetProps) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

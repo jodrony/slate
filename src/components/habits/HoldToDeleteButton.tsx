@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { HapticManager } from '../../services/haptics';
 
 interface HoldToDeleteButtonProps {
   label?: string;
@@ -19,12 +20,17 @@ export function HoldToDeleteButton({
   const rafRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(0);
   const confirmedRef = useRef(false);
+  const progressRef = useRef(0);
 
   const stopHold = () => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    if (!confirmedRef.current && progressRef.current > 0.12) {
+      void HapticManager.warning();
+    }
+    progressRef.current = 0;
     setHolding(false);
     setProgress(0);
   };
@@ -39,18 +45,21 @@ export function HoldToDeleteButton({
 
   const startHold = () => {
     if (confirmedRef.current) return;
+    void HapticManager.tick();
     setHolding(true);
     startTimeRef.current = performance.now();
 
     const tick = (now: number) => {
       const elapsed = now - startTimeRef.current;
       const ratio = Math.min(1, elapsed / holdDurationMs);
+      progressRef.current = ratio;
       setProgress(ratio);
 
       if (ratio >= 1) {
         confirmedRef.current = true;
         setHolding(false);
         rafRef.current = null;
+        void HapticManager.heavy();
         onConfirm();
         return;
       }

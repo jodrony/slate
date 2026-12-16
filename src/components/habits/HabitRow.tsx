@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import type { DailyHabitItem } from '../../hooks/useTodayData';
 import type { Habit } from '../../types/models';
 
@@ -9,6 +9,26 @@ interface HabitRowProps {
   onIncrement: (habitId: string, delta: number, currentValue: number) => void;
   onSetValue: (habitId: string, value: number) => void;
   onEdit: (habit: Habit) => void;
+}
+
+function AnimatedCheckSvg() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="h-3.5 w-3.5"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3.2 8.4L6.4 11.4L12.8 4.8"
+        stroke="currentColor"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="animate-check-draw"
+      />
+    </svg>
+  );
 }
 
 export function HabitRow({
@@ -65,7 +85,9 @@ export function HabitRow({
             )}
             <span
               aria-hidden="true"
-              className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.75px] transition-all duration-150"
+              className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-all duration-150 ${
+                isComplete ? 'animate-check-pop' : ''
+              }`}
               style={
                 isComplete
                   ? {
@@ -74,12 +96,12 @@ export function HabitRow({
                       color: checkIconColor,
                     }
                   : {
-                      borderColor: 'var(--glass-border)',
-                      backgroundColor: 'var(--glass-track)',
+                      borderColor: 'var(--check-ring-border)',
+                      backgroundColor: 'var(--check-ring-bg)',
                     }
               }
             >
-              {isComplete && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+              {isComplete && <AnimatedCheckSvg />}
             </span>
           </span>
 
@@ -118,7 +140,9 @@ export function HabitRow({
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border-[1.75px] transition-all duration-150"
+          className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all duration-150 ${
+            isComplete ? 'animate-check-pop' : ''
+          }`}
           style={
             isComplete
               ? {
@@ -128,12 +152,12 @@ export function HabitRow({
                 }
               : {
                   borderColor: accentColor,
-                  backgroundColor: 'var(--glass-track)',
+                  backgroundColor: 'var(--check-ring-bg)',
                 }
           }
         >
           {isComplete ? (
-            <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+            <AnimatedCheckSvg />
           ) : (
             <span
               className="h-2 w-2 rounded-full"
@@ -160,7 +184,7 @@ export function HabitRow({
             </p>
           </div>
 
-          <div className="mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-[var(--glass-track)]">
+          <div className="mt-1.5 h-1.5 w-16 overflow-hidden rounded-full bg-[var(--glass-track)] sm:w-20">
             <div
               className="h-full rounded-full transition-[width] duration-200"
               style={{
@@ -199,7 +223,7 @@ export function HabitRow({
             type="button"
             onClick={startInlineEdit}
             aria-label={`Edit ${habit.title} count (${value} of ${target.targetValue} ${target.unit})`}
-            className="flex min-h-[44px] min-w-[44px] max-w-[116px] cursor-pointer items-center justify-center rounded-full px-2 font-mono text-[12px] font-medium text-[var(--text-secondary)] tabular-nums transition-all duration-100 hover:bg-[var(--glass-track)] active:scale-[0.96]"
+            className="flex min-h-[44px] min-w-[44px] max-w-[clamp(76px,26vw,116px)] cursor-pointer items-center justify-center rounded-full px-1.5 font-mono text-[12px] font-medium text-[var(--text-secondary)] tabular-nums transition-all duration-100 hover:bg-[var(--glass-track)] active:scale-[0.96]"
           >
             <span className="truncate">
               <span className="text-[var(--text-primary)]">{value}</span>/
@@ -212,7 +236,7 @@ export function HabitRow({
           type="button"
           onClick={() => onIncrement(habit.id, target.step, value)}
           aria-label={`Add ${target.step} ${target.unit} to ${habit.title}`}
-          className="glass-lens flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-3 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
+          className="glass-lens flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2.5 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
         >
           +{target.step}
         </button>

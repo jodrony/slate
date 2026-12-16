@@ -43,4 +43,5 @@ export interface AppSettings {
   theme: 'dark' | 'light';
   reminderEnabled: boolean;
   reminderTime: string; // "HH:mm", default "21:30"
+  hapticsEnabled?: boolean;
 }

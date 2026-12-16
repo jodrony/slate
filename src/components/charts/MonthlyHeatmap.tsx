@@ -3,6 +3,7 @@ import type {
   DailyHabitConsistency,
   DailyTaskExecution,
 } from '../../engine/analytics';
+import { HapticManager } from '../../services/haptics';
 import type { Habit } from '../../types/models';
 
 export interface FilteredHabitDayCell {
@@ -27,12 +28,21 @@ const WEEKDAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 function getSageHeatmapStyle(
   pct: number,
   hasScheduled: boolean,
-  isFuture: boolean
+  isFuture: boolean,
+  isSelected: boolean
 ): { backgroundColor: string; color: string } {
-  if (isFuture || !hasScheduled || pct <= 0) {
+  if (isFuture) {
     return {
       backgroundColor: 'var(--glass-track)',
-      color: isFuture ? 'var(--text-muted)' : 'var(--text-secondary)',
+      color: 'var(--text-muted)',
+    };
+  }
+  if (!hasScheduled || pct <= 0) {
+    return {
+      backgroundColor: isSelected
+        ? 'var(--accent-habit-muted)'
+        : 'var(--glass-track)',
+      color: isSelected ? 'var(--accent-habit)' : 'var(--text-secondary)',
     };
   }
   if (pct < 30) {
@@ -73,13 +83,16 @@ export function MonthlyHeatmap({
   return (
     <section
       aria-label="Monthly consistency heatmap"
-      className="glass-surface rounded-[26px] p-4"
+      className="glass-surface rounded-[26px] p-3.5 sm:p-4"
     >
       {filteredHabit && (
         <div className="mb-3 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={onClearFilter}
+            onClick={() => {
+              void HapticManager.tick();
+              onClearFilter();
+            }}
             className="glass-lens inline-flex min-h-[36px] max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
           >
             <span className="truncate">Showing: {filteredHabit.title}</span>
@@ -102,7 +115,7 @@ export function MonthlyHeatmap({
       <div className="grid grid-cols-7 gap-1">
         {gridCells.map((dateStr, idx) => {
           if (!dateStr) {
-            return <div key={`empty-${idx}`} className="min-h-[44px]" />;
+            return <div key={`empty-${idx}`} className="min-h-[44px] w-full" />;
           }
 
           const dayNum = Number(dateStr.slice(8, 10));
@@ -120,7 +133,12 @@ export function MonthlyHeatmap({
             ? filteredStat?.hasScheduled ?? false
             : overallStat?.hasScheduledHabits ?? false;
 
-          const cellStyle = getSageHeatmapStyle(pct, hasScheduled, isFuture);
+          const cellStyle = getSageHeatmapStyle(
+            pct,
+            hasScheduled,
+            isFuture,
+            isSelected
+          );
 
           const hasCompletedTasks =
             !filteredHabit && !isFuture && (taskStat?.completedCount ?? 0) > 0;
@@ -130,12 +148,17 @@ export function MonthlyHeatmap({
               key={dateStr}
               type="button"
               disabled={isFuture}
-              onClick={() => onSelectDate(dateStr)}
+              onClick={() => {
+                if (dateStr !== selectedDate) {
+                  void HapticManager.tick();
+                }
+                onSelectDate(dateStr);
+              }}
               aria-pressed={isSelected}
               aria-label={`${dateStr}${hasScheduled ? `, ${pct}%` : ''}`}
-              className={`relative flex min-h-[44px] cursor-pointer flex-col items-center justify-center rounded-xl font-mono text-[12px] font-semibold tabular-nums transition-all duration-150 active:scale-[0.95] disabled:cursor-default disabled:opacity-40 ${
+              className={`relative flex min-h-[44px] w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl font-mono text-[12px] font-semibold tabular-nums transition-all duration-150 active:scale-[0.95] disabled:cursor-default disabled:opacity-40 ${
                 isSelected
-                  ? 'ring-2 ring-[var(--text-primary)] ring-offset-1 ring-offset-transparent'
+                  ? 'ring-2 ring-[var(--accent-habit)] ring-offset-1 ring-offset-transparent'
                   : isToday
                     ? 'ring-1 ring-[var(--accent-task)]'
                     : ''
@@ -158,7 +181,7 @@ export function MonthlyHeatmap({
         <div className="flex items-center gap-1.5">
           <span>Less</span>
           {[0, 20, 50, 80, 100].map((pct) => {
-            const st = getSageHeatmapStyle(pct, pct > 0, false);
+            const st = getSageHeatmapStyle(pct, pct > 0, false, false);
             return (
               <span
                 key={pct}

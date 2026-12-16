@@ -83,6 +83,8 @@
   --glass-sheet-bg: rgba(18, 21, 29, 0.84);
   --glass-divider: rgba(255, 255, 255, 0.08);
   --glass-track: rgba(255, 255, 255, 0.10);
+  --check-ring-border: rgba(255, 255, 255, 0.13);
+  --check-ring-bg: rgba(255, 255, 255, 0.10);
   --glass-reduced-bg: rgba(22, 25, 34, 0.94);
 
   /* Luminous Atmospheric Pastel Blooms */
@@ -101,16 +103,16 @@
 :root.light {
   color-scheme: light;
 
-  /* Crisp Pearl-Mist Base (white glass lifts cleanly off canvas) */
-  --bg-frame: #dce2ec;
-  --bg-canvas: #e6ecf4;
+  /* Airy Pearl-Sky Daylight Base */
+  --bg-frame: #e2e8f2;
+  --bg-canvas: #eef3f9;
 
   /* High-Contrast Ink */
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
 
-  /* Calibrated Non-Neon Pastels (>= 4.5:1 on white glass) */
+  /* Calibrated Non-Neon Pastels (>= 4.5:1 on translucent crystal) */
   --accent-habit: #2f8f77;
   --accent-habit-muted: rgba(47, 143, 119, 0.14);
   --accent-habit-on: #ffffff;
@@ -120,7 +122,7 @@
   --accent-task-on: #ffffff;
 
   --accent-sand: #b67b3b;
-  --accent-sand-muted: rgba(182, 123, 59, 0.13);
+  --accent-sand-muted: rgba(182, 123, 59, 0.14);
   --accent-sand-border: rgba(182, 123, 59, 0.28);
   --accent-sand-on: #ffffff;
 
@@ -129,65 +131,65 @@
   --status-danger-border: rgba(196, 81, 81, 0.28);
   --danger-surface-bg: linear-gradient(
     145deg,
-    rgba(255, 241, 242, 0.92) 0%,
-    rgba(254, 226, 226, 0.76) 100%
+    rgba(255, 241, 242, 0.88) 0%,
+    rgba(254, 226, 226, 0.72) 100%
   );
   --danger-surface-text: #b93838;
   --danger-surface-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 6px 16px -4px rgba(185, 56, 56, 0.14);
+    0 6px 16px -4px rgba(185, 56, 56, 0.12);
 
-  /* Tier 1: Crisp Frosted Crystal (.glass-surface) */
-  --glass-backdrop: blur(24px) saturate(180%);
+  /* Tier 1: True Translucent Crystal Glass (.glass-surface) */
+  --glass-backdrop: blur(26px) saturate(190%);
   --glass-bg: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.82) 0%,
-    rgba(255, 255, 255, 0.58) 100%
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.44) 100%
   );
   --glass-bevel: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(255, 255, 255, 0.82) 50%,
-    rgba(255, 255, 255, 0.92) 100%
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(255, 255, 255, 0.80) 50%,
+    rgba(255, 255, 255, 0.90) 100%
   );
-  --glass-border: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.88);
   --glass-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 0 0 1px rgba(15, 23, 42, 0.06),
-    0 10px 28px -10px rgba(15, 23, 42, 0.12);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 10px 30px -12px rgba(30, 58, 95, 0.10);
 
   /* Tier 2: Pure Frosted Crystal Lens (.glass-lens) */
   --glass-lens-bg: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.94) 0%,
-    rgba(255, 255, 255, 0.74) 100%
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.64) 100%
   );
   --glass-lens-bevel: linear-gradient(
     145deg,
     rgba(255, 255, 255, 1) 0%,
-    rgba(255, 255, 255, 0.86) 50%,
-    rgba(255, 255, 255, 0.98) 100%
+    rgba(255, 255, 255, 0.84) 50%,
+    rgba(255, 255, 255, 0.96) 100%
   );
   --glass-lens-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 0 0 1px rgba(15, 23, 42, 0.08),
-    0 6px 18px -4px rgba(15, 23, 42, 0.14);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 8px 20px -6px rgba(30, 58, 95, 0.14);
 
-  /* Sheet & Recessed Slate Tracks */
-  --glass-sheet-bg: rgba(244, 247, 252, 0.92);
-  --glass-divider: rgba(15, 23, 42, 0.075);
-  --glass-track: rgba(15, 23, 42, 0.075);
-  --glass-reduced-bg: rgba(248, 250, 252, 0.97);
+  /* Sheet & Delicate Frosted Slate Tracks */
+  --glass-sheet-bg: rgba(242, 246, 252, 0.88);
+  --glass-divider: rgba(15, 23, 42, 0.065);
+  --glass-track: rgba(15, 23, 42, 0.065);
+  --check-ring-border: rgba(15, 23, 42, 0.22);
+  --check-ring-bg: rgba(255, 255, 255, 0.45);
+  --glass-reduced-bg: rgba(246, 249, 253, 0.97);
 
-  /* Luminous Ambient Pastel Blooms (Light) */
-  --bloom-sage: rgba(116, 196, 173, 0.34);
-  --bloom-sky: rgba(130, 168, 232, 0.32);
-  --bloom-lavender: rgba(176, 158, 226, 0.24);
-  --bloom-sand: rgba(238, 198, 162, 0.24);
+  /* Luminous Pastel Daylight Ambient Blooms (Light) */
+  --bloom-sage: rgba(120, 210, 185, 0.42);
+  --bloom-sky: rgba(130, 178, 245, 0.40);
+  --bloom-lavender: rgba(186, 168, 240, 0.30);
+  --bloom-sand: rgba(248, 204, 170, 0.32);
 
   /* Heatmap Sage Steps (Light) */
-  --heatmap-1: rgba(47, 143, 119, 0.20);
-  --heatmap-2: rgba(47, 143, 119, 0.44);
+  --heatmap-1: rgba(47, 143, 119, 0.22);
+  --heatmap-2: rgba(47, 143, 119, 0.46);
   --heatmap-3: rgba(47, 143, 119, 0.72);
 }
 
@@ -248,6 +250,12 @@
     backdrop-filter: blur(28px) saturate(190%) brightness(1.08);
     -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.08);
     box-shadow: var(--glass-lens-shadow);
+  }
+
+  .glass-lens:active {
+    box-shadow:
+      inset 0 0 12px rgba(255, 255, 255, 0.28),
+      var(--glass-lens-shadow);
   }
 
   .glass-lens::before {
@@ -386,6 +394,75 @@
 
 .animate-check-ripple {
   animation: slate-check-ripple 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes slate-check-draw {
+  0% {
+    stroke-dashoffset: 24;
+    transform: scale(0.92);
+  }
+  65% {
+    stroke-dashoffset: 0;
+    transform: scale(1.04);
+  }
+  100% {
+    stroke-dashoffset: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes slate-check-pop {
+  0% {
+    transform: scale(0.92);
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes slate-sparkle-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.6);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sparkle-x, 0px), -22px, 0) scale(1);
+  }
+}
+
+@keyframes slate-sheet-up {
+  from {
+    opacity: 0.5;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-check-draw {
+  stroke-dasharray: 24;
+  animation: slate-check-draw 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-check-pop {
+  animation: slate-check-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sparkle-float {
+  animation: slate-sparkle-float 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sheet-up {
+  animation: slate-sheet-up 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 @media (prefers-reduced-transparency: reduce) {

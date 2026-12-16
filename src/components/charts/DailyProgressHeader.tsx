@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type {
   DailyHabitConsistency,
   DailyTaskExecution,
 } from '../../engine/analytics';
 import type { WeekStripDaySummary } from '../../hooks/useTodayData';
+import { HapticManager } from '../../services/haptics';
 import type { TodaySegment } from '../layout/TodaySegmentedControl';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ProgressRing } from './ProgressRing';
@@ -18,6 +19,16 @@ interface DailyProgressHeaderProps {
 }
 
 const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+const SPARKLE_MOTES = [
+  { left: '16%', top: '30%', dx: '-10px', delay: '0ms', size: 4 },
+  { left: '34%', top: '12%', dx: '-4px', delay: '60ms', size: 3.5 },
+  { left: '54%', top: '8%', dx: '3px', delay: '30ms', size: 4.5 },
+  { left: '78%', top: '18%', dx: '11px', delay: '90ms', size: 3.5 },
+  { left: '88%', top: '42%', dx: '13px', delay: '45ms', size: 4 },
+  { left: '24%', top: '66%', dx: '-12px', delay: '75ms', size: 3.5 },
+  { left: '68%', top: '72%', dx: '9px', delay: '110ms', size: 3.5 },
+];
 
 export function DailyProgressHeader({
   mode,
@@ -84,8 +95,8 @@ export function DailyProgressHeader({
         isHabits ? 'Habit consistency summary' : 'Task execution summary'
       }
     >
-      <div className="glass-surface relative flex items-center justify-between gap-3 overflow-hidden rounded-[26px] p-4">
-        {/* 100% Diagonal Specular Glass Sweep */}
+      <div className="glass-surface relative flex items-center justify-between gap-2.5 overflow-hidden rounded-[26px] p-3.5 sm:p-4">
+        {/* 100% Diagonal Pearlescent Liquid Glass Shimmer */}
         {sweeping && (
           <span
             key={sweepKey}
@@ -93,25 +104,46 @@ export function DailyProgressHeader({
             className="animate-sheen-sweep pointer-events-none absolute -inset-y-8 left-0 w-24"
             style={{
               background:
-                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.28) 50%, transparent 100%)',
+                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.34) 50%, transparent 100%)',
             }}
           />
         )}
 
-        <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="relative shrink-0">
             {sweeping && (
-              <span
-                key={`halo-${sweepKey}`}
-                aria-hidden="true"
-                className="animate-halo-pulse pointer-events-none absolute inset-0 rounded-full"
-                style={{
-                  border: `2px solid ${accentColor}`,
-                }}
-              />
+              <>
+                <span
+                  key={`halo-${sweepKey}`}
+                  aria-hidden="true"
+                  className="animate-halo-pulse pointer-events-none absolute inset-0 rounded-full"
+                  style={{
+                    border: `2px solid ${accentColor}`,
+                  }}
+                />
+                {SPARKLE_MOTES.map((mote, i) => (
+                  <span
+                    key={`mote-${sweepKey}-${i}`}
+                    aria-hidden="true"
+                    className="animate-sparkle-float pointer-events-none absolute rounded-full"
+                    style={
+                      {
+                        left: mote.left,
+                        top: mote.top,
+                        width: `${mote.size}px`,
+                        height: `${mote.size}px`,
+                        backgroundColor:
+                          i % 2 === 0 ? accentColor : 'var(--accent-sand)',
+                        animationDelay: mote.delay,
+                        '--sparkle-x': mote.dx,
+                      } as CSSProperties
+                    }
+                  />
+                ))}
+              </>
             )}
             <ProgressRing
-              size={56}
+              size={54}
               strokeWidth={5.5}
               percentage={activePct}
               strokeColor={accentColor}
@@ -120,7 +152,7 @@ export function DailyProgressHeader({
           </div>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <p className="text-[12px] font-medium text-[var(--text-secondary)]">
                 {label}
               </p>
@@ -133,8 +165,8 @@ export function DailyProgressHeader({
                 </span>
               )}
             </div>
-            <div className="flex items-baseline gap-2">
-              <p className="font-mono text-[26px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <p className="font-mono text-[clamp(1.25rem,5.5vw,1.625rem)] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] tabular-nums">
                 {hasData ? (
                   <AnimatedNumber value={activePct} suffix="%" />
                 ) : (
@@ -158,9 +190,12 @@ export function DailyProgressHeader({
         {/* Live 7-Day Mini-Pulse -> Tap opens Week Screen */}
         <button
           type="button"
-          onClick={() => onOpenWeek(isHabits ? 'habits' : 'tasks')}
+          onClick={() => {
+            void HapticManager.tick();
+            onOpenWeek(isHabits ? 'habits' : 'tasks');
+          }}
           aria-label={`View weekly ${label.toLowerCase()} breakdown`}
-          className="flex min-h-[54px] shrink-0 cursor-pointer items-end gap-1.5 rounded-[18px] px-2 py-1.5 transition-all duration-150 hover:bg-[var(--glass-track)]/40 active:scale-[0.96]"
+          className="flex min-h-[54px] shrink-0 cursor-pointer items-end gap-1 rounded-[18px] px-1.5 py-1.5 transition-all duration-150 hover:bg-[var(--glass-track)]/40 active:scale-[0.96] sm:gap-1.5 sm:px-2"
         >
           {weekStripDays.map((day, idx) => {
             const stat = isHabits ? day.habitConsistency : day.taskExecution;

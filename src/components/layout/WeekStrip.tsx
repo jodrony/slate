@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { parseLocalDate } from '../../engine/dates';
 import { useTimeOfDay } from '../../hooks/useTimeOfDay';
 import type { WeekStripDaySummary } from '../../hooks/useTodayData';
+import { HapticManager } from '../../services/haptics';
 
 interface WeekStripProps {
   selectedDate: string;
@@ -61,13 +62,13 @@ export function WeekStrip({
   const { title, subtitle } = getHeaderLabels(selectedDate, today, greeting);
 
   return (
-    <header className="px-4 pt-4 pb-1">
+    <header className="px-[clamp(12px,4vw,20px)] pt-2 pb-1">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-[var(--text-secondary)]">
+          <p className="truncate text-[13px] font-medium text-[var(--text-secondary)]">
             {subtitle}
           </p>
-          <h1 className="truncate text-[28px] font-semibold leading-[34px] tracking-[-0.025em] text-[var(--text-primary)]">
+          <h1 className="truncate text-[clamp(1.5rem,6.5vw,1.75rem)] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
             {title}
           </h1>
         </div>
@@ -76,7 +77,10 @@ export function WeekStrip({
           {!isTodaySelected && (
             <button
               type="button"
-              onClick={onJumpToday}
+              onClick={() => {
+                void HapticManager.tick();
+                onJumpToday();
+              }}
               className="glass-lens min-h-[44px] min-w-[44px] cursor-pointer rounded-full px-3.5 text-[13px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
             >
               Today
@@ -85,7 +89,10 @@ export function WeekStrip({
 
           <button
             type="button"
-            onClick={onOpenNewHabit}
+            onClick={() => {
+              void HapticManager.heavy();
+              onOpenNewHabit();
+            }}
             aria-label={addButtonLabel}
             className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
           >
@@ -95,7 +102,7 @@ export function WeekStrip({
       </div>
 
       <div
-        className="glass-surface mt-4 rounded-[24px] p-1.5"
+        className="glass-surface mt-3.5 rounded-[24px] p-1.5"
         role="tablist"
         aria-label="Week days"
       >
@@ -116,8 +123,13 @@ export function WeekStrip({
                 role="tab"
                 aria-selected={isSelected}
                 aria-label={`${day.date}${isToday ? ' (Today)' : ''}`}
-                onClick={() => onSelectDate(day.date)}
-                className={`flex min-h-[54px] min-w-[44px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 transition-all duration-150 active:scale-[0.96] ${
+                onClick={() => {
+                  if (day.date !== selectedDate) {
+                    void HapticManager.tick();
+                  }
+                  onSelectDate(day.date);
+                }}
+                className={`flex min-h-[52px] w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1.5 transition-all duration-150 active:scale-[0.96] ${
                   isSelected
                     ? 'glass-lens'
                     : 'hover:bg-[var(--glass-track)]/40'
@@ -134,7 +146,7 @@ export function WeekStrip({
                 </span>
 
                 <span
-                  className={`font-mono text-[14px] font-semibold leading-none tabular-nums ${
+                  className={`font-mono text-[clamp(0.75rem,3.4vw,0.875rem)] font-semibold leading-none tabular-nums ${
                     isSelected
                       ? 'text-[var(--text-primary)]'
                       : isToday
@@ -157,7 +169,7 @@ export function WeekStrip({
                           : isToday
                             ? 'var(--accent-task)'
                             : 'var(--glass-track)',
-                    opacity: hasScheduled && habitPct === 0 && !isToday ? 0.45 : 1,
+                    opacity: hasScheduled && habitPct === 0 && !isToday ? 0.55 : 1,
                   }}
                 />
               </button>

@@ -1,6 +1,14 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Bell, Download, Moon, Sparkles, Sun, Upload } from 'lucide-react';
+import {
+  Bell,
+  Download,
+  Moon,
+  Sparkles,
+  Sun,
+  Upload,
+  Vibrate,
+} from 'lucide-react';
 import { HoldToDeleteButton } from '../components/habits/HoldToDeleteButton';
 import { ONBOARDING_STORAGE_KEY } from '../components/layout/WelcomeSheet';
 import {
@@ -12,6 +20,7 @@ import { db } from '../db/database';
 import { seedDatabaseIfEmpty } from '../db/seed';
 import { useSettings } from '../hooks/useSettings';
 import { useTheme } from '../hooks/useTheme';
+import { HapticManager } from '../services/haptics';
 import { syncEveningReminder } from '../services/notifications';
 
 type FeedbackState =
@@ -29,11 +38,24 @@ export function SettingsPage() {
     null
   );
 
+  const hapticsEnabled = settings.hapticsEnabled ?? true;
+
+  const handleToggleHaptics = async () => {
+    const nextEnabled = !hapticsEnabled;
+    HapticManager.setEnabled(nextEnabled);
+    await updateSettings({ hapticsEnabled: nextEnabled });
+    if (nextEnabled) {
+      void HapticManager.click();
+    }
+  };
+
   const handleToggleReminder = async () => {
     const nextEnabled = !settings.reminderEnabled;
+    void HapticManager.click();
     await updateSettings({ reminderEnabled: nextEnabled });
     const res = await syncEveningReminder(nextEnabled, settings.reminderTime);
     if (res.status === 'denied') {
+      void HapticManager.warning();
       setReminderStatusNote('Notification permission denied in Android settings.');
     } else {
       setReminderStatusNote(null);
@@ -51,11 +73,13 @@ export function SettingsPage() {
   const handleExport = async () => {
     try {
       const filename = await downloadBackupFile();
+      void HapticManager.click();
       setBackupFeedback({
         type: 'success',
         message: `Exported ${filename}`,
       });
     } catch {
+      void HapticManager.warning();
       setBackupFeedback({
         type: 'error',
         message: 'Could not export backup file.',
@@ -73,11 +97,13 @@ export function SettingsPage() {
       const parsed: unknown = JSON.parse(text);
       const summary = await importBackupPayload(parsed);
       localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+      void HapticManager.success();
       setBackupFeedback({
         type: 'success',
         message: `Restored ${summary.habitsCount} habits · ${summary.tasksCount} tasks`,
       });
     } catch (err) {
+      void HapticManager.warning();
       setBackupFeedback({
         type: 'error',
         message:
@@ -89,6 +115,7 @@ export function SettingsPage() {
   const handleLoadSampleData = async () => {
     await seedDatabaseIfEmpty();
     localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    void HapticManager.click();
     setBackupFeedback({
       type: 'success',
       message: 'Sample habits and tasks loaded.',
@@ -105,28 +132,28 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-5 px-4 pt-4">
+    <div className="space-y-5 px-[clamp(12px,4vw,20px)] pt-2">
       <header>
-        <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.025em] text-[var(--text-primary)]">
+        <h1 className="text-[clamp(1.5rem,6.5vw,1.75rem)] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
           Settings
         </h1>
       </header>
 
-      {/* Appearance */}
+      {/* Appearance & Haptics */}
       <section aria-label="Appearance" className="space-y-2">
         <h2 className="px-1 text-[14px] font-semibold text-[var(--text-secondary)]">
           Appearance
         </h2>
-        <div className="glass-surface rounded-[26px] p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="pl-1 text-[15px] font-medium text-[var(--text-primary)]">
+        <div className="glass-surface divide-y divide-[var(--glass-divider)] overflow-hidden rounded-[26px]">
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <span className="text-[15px] font-medium text-[var(--text-primary)]">
               Theme
             </span>
 
             <div
               role="tablist"
               aria-label="Color theme"
-              className="glass-surface relative grid w-44 grid-cols-2 rounded-full p-1"
+              className="glass-surface relative grid w-40 grid-cols-2 rounded-full p-1 sm:w-44"
             >
               <span
                 aria-hidden="true"
@@ -138,7 +165,10 @@ export function SettingsPage() {
                 type="button"
                 role="tab"
                 aria-selected={theme === 'dark'}
-                onClick={() => void setTheme('dark')}
+                onClick={() => {
+                  if (theme !== 'dark') void HapticManager.click();
+                  void setTheme('dark');
+                }}
                 className={`relative z-10 flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-colors ${
                   theme === 'dark'
                     ? 'text-[var(--text-primary)]'
@@ -152,7 +182,10 @@ export function SettingsPage() {
                 type="button"
                 role="tab"
                 aria-selected={theme === 'light'}
-                onClick={() => void setTheme('light')}
+                onClick={() => {
+                  if (theme !== 'light') void HapticManager.click();
+                  void setTheme('light');
+                }}
                 className={`relative z-10 flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-colors ${
                   theme === 'light'
                     ? 'text-[var(--text-primary)]'
@@ -163,6 +196,37 @@ export function SettingsPage() {
                 <span>Light</span>
               </button>
             </div>
+          </div>
+
+          <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center gap-2.5">
+              <Vibrate
+                className="h-4 w-4 text-[var(--accent-task)]"
+                strokeWidth={1.75}
+              />
+              <span className="text-[15px] font-medium text-[var(--text-primary)]">
+                Haptics
+              </span>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hapticsEnabled}
+              aria-label="Toggle tactile haptics"
+              onClick={() => void handleToggleHaptics()}
+              className={`relative flex h-[32px] w-[54px] cursor-pointer items-center rounded-full p-1 transition-colors duration-200 ${
+                hapticsEnabled
+                  ? 'bg-[var(--accent-habit)]'
+                  : 'bg-[var(--glass-track)]'
+              }`}
+            >
+              <span
+                className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  hapticsEnabled ? 'translate-x-[22px]' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
         </div>
       </section>

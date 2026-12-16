@@ -16,6 +16,7 @@ import {
   getWeekDates,
   parseLocalDate,
 } from '../engine/dates';
+import { HapticManager } from '../services/haptics';
 import type { DailyTask, Habit, HabitLog } from '../types/models';
 
 interface WeekPageProps {
@@ -77,15 +78,16 @@ export function WeekPage({
   const isCurrentWeek = weekMonday === currentWeekMonday;
 
   const stepWeek = (deltaDays: number) => {
+    void HapticManager.tick();
     setSlideAnim(deltaDays < 0 ? 'animate-slide-left' : 'animate-slide-right');
     setWeekMonday((m) => addDays(m, deltaDays));
   };
 
   return (
-    <div className="space-y-4 px-4 pt-4">
+    <div className="space-y-4 px-[clamp(12px,4vw,20px)] pt-2">
       {/* Week Navigation Header */}
       <header className="flex items-center justify-between gap-2">
-        <h1 className="truncate font-mono text-[22px] font-semibold leading-[30px] tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
+        <h1 className="truncate font-mono text-[clamp(1.125rem,5vw,1.375rem)] font-semibold leading-[30px] tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
           {formatWeekRange(weekDates)}
         </h1>
 
@@ -94,6 +96,7 @@ export function WeekPage({
             <button
               type="button"
               onClick={() => {
+                void HapticManager.tick();
                 setSlideAnim(
                   weekMonday < currentWeekMonday
                     ? 'animate-slide-right'
@@ -131,26 +134,28 @@ export function WeekPage({
         {/* Separated Weekly Summary Tiles */}
         <section
           aria-label="Weekly summary"
-          className="grid grid-cols-2 gap-3"
+          className="grid grid-cols-2 gap-2.5 sm:gap-3"
         >
-          <div className="glass-surface flex items-center gap-3 rounded-[26px] p-4">
+          <div className="glass-surface flex min-w-0 items-center gap-2.5 rounded-[26px] p-3.5 sm:gap-3 sm:p-4">
             <ProgressRing
+              size={48}
+              strokeWidth={5}
               percentage={summary.habitPercentage}
               strokeColor="var(--accent-habit)"
               hasData={summary.hasScheduledHabits}
             />
             <div className="min-w-0">
-              <p className="text-[12px] font-medium text-[var(--text-secondary)]">
+              <p className="truncate text-[12px] font-medium text-[var(--text-secondary)]">
                 Weekly Habits
               </p>
-              <p className="font-mono text-[22px] font-semibold leading-tight text-[var(--text-primary)] tabular-nums">
+              <p className="font-mono text-[clamp(1.125rem,5vw,1.375rem)] font-semibold leading-tight text-[var(--text-primary)] tabular-nums">
                 {summary.hasScheduledHabits ? (
                   <AnimatedNumber value={summary.habitPercentage} suffix="%" />
                 ) : (
                   '—'
                 )}
               </p>
-              <p className="mt-0.5 truncate font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
+              <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-muted)] tabular-nums sm:text-[12px]">
                 {summary.hasScheduledHabits
                   ? `${summary.habitCompletedCount}/${summary.habitScheduledCount} due`
                   : 'None due'}
@@ -158,24 +163,26 @@ export function WeekPage({
             </div>
           </div>
 
-          <div className="glass-surface flex items-center gap-3 rounded-[26px] p-4">
+          <div className="glass-surface flex min-w-0 items-center gap-2.5 rounded-[26px] p-3.5 sm:gap-3 sm:p-4">
             <ProgressRing
+              size={48}
+              strokeWidth={5}
               percentage={summary.taskPercentage}
               strokeColor="var(--accent-task)"
               hasData={summary.hasTasks}
             />
             <div className="min-w-0">
-              <p className="text-[12px] font-medium text-[var(--text-secondary)]">
+              <p className="truncate text-[12px] font-medium text-[var(--text-secondary)]">
                 Weekly Tasks
               </p>
-              <p className="font-mono text-[22px] font-semibold leading-tight text-[var(--text-primary)] tabular-nums">
+              <p className="font-mono text-[clamp(1.125rem,5vw,1.375rem)] font-semibold leading-tight text-[var(--text-primary)] tabular-nums">
                 {summary.hasTasks ? (
                   <AnimatedNumber value={summary.taskPercentage} suffix="%" />
                 ) : (
                   '—'
                 )}
               </p>
-              <p className="mt-0.5 truncate font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
+              <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-muted)] tabular-nums sm:text-[12px]">
                 {summary.hasTasks
                   ? `${summary.taskCompletedCount}/${summary.taskTotalCount} done`
                   : 'No tasks'}

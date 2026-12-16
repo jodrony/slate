@@ -6,6 +6,8 @@ import {
   Settings,
 } from 'lucide-react';
 import { useTimeOfDay, type TimeOfDayPeriod } from '../../hooks/useTimeOfDay';
+import { useDockHidden } from '../../hooks/useViewportAndModal';
+import { HapticManager } from '../../services/haptics';
 
 export type NavTab = 'today' | 'week' | 'history' | 'settings';
 
@@ -35,6 +37,7 @@ const BLOOM_WEIGHTS: Record<
 export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
   const { period } = useTimeOfDay();
   const weights = BLOOM_WEIGHTS[period];
+  const dockHidden = useDockHidden();
 
   const activeIndex = Math.max(
     0,
@@ -43,11 +46,11 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
 
   return (
     <div className="min-h-[100dvh] w-full bg-[var(--bg-frame)] text-[var(--text-primary)]">
-      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] md:border-x md:border-[var(--glass-border)]">
+      <div className="relative mx-auto flex min-h-[100dvh] w-full flex-col bg-[var(--bg-canvas)] md:max-w-[430px] md:border-x md:border-[var(--glass-border)]">
         {/* Static Fixed Time-of-Day Luminous Pastel Backdrop (60fps-safe) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-y-0 left-1/2 z-0 w-full max-w-[430px] -translate-x-1/2 overflow-hidden"
+          className="pointer-events-none fixed inset-y-0 left-1/2 z-0 w-full -translate-x-1/2 overflow-hidden md:max-w-[430px]"
         >
           <div
             className="absolute -top-20 -left-24 h-88 w-88 rounded-full blur-[64px] transition-opacity duration-1000"
@@ -83,26 +86,35 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
           />
         </div>
 
-        <main className="relative z-10 flex-1 pt-[env(safe-area-inset-top)] pb-32 pb-[calc(8rem+env(safe-area-inset-bottom))]">
+        <main className="relative z-10 flex-1 pt-[max(12px,env(safe-area-inset-top))] pb-32 pb-[calc(8rem+env(safe-area-inset-bottom))]">
           {children}
         </main>
       </div>
 
-      {/* Floating Clear Refractive Liquid Glass Bottom Tab Dock + Seamless Scrim */}
+      {/* Floating Clear Refractive Liquid Glass Bottom Tab Dock (auto-hides for modals & keyboard) */}
       <nav
         aria-label="Primary navigation"
-        className="pointer-events-none fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 px-4 pt-10 pb-[calc(0.875rem+env(safe-area-inset-bottom))]"
+        aria-hidden={dockHidden}
+        className={`fixed bottom-0 left-1/2 z-40 w-[calc(100%-24px)] max-w-[406px] -translate-x-1/2 pt-8 pb-[calc(0.875rem+env(safe-area-inset-bottom))] transition-all duration-150 ease-out ${
+          dockHidden
+            ? 'pointer-events-none translate-y-6 opacity-0'
+            : 'pointer-events-none translate-y-0 opacity-100'
+        }`}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-32"
+          className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 mx-auto h-32 w-full md:max-w-[430px]"
           style={{
             background:
               'linear-gradient(to top, var(--bg-canvas) 0%, var(--bg-canvas) 18%, transparent 100%)',
           }}
         />
 
-        <div className="glass-lens pointer-events-auto relative rounded-full p-1.5">
+        <div
+          className={`glass-lens relative rounded-full p-1.5 ${
+            dockHidden ? 'pointer-events-none' : 'pointer-events-auto'
+          }`}
+        >
           {/* Gliding Liquid Glass Active Pill */}
           <span
             aria-hidden="true"
@@ -119,9 +131,15 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => onSelectTab(id)}
+                  tabIndex={dockHidden ? -1 : 0}
+                  onClick={() => {
+                    if (id !== activeTab) {
+                      void HapticManager.tick();
+                    }
+                    onSelectTab(id);
+                  }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex min-h-[46px] min-w-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 active:scale-[0.96] ${
+                  className={`flex min-h-[46px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 active:scale-[0.96] ${
                     isActive
                       ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
@@ -133,7 +151,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                     }`}
                     strokeWidth={isActive ? 2 : 1.75}
                   />
-                  <span>{label}</span>
+                  <span className="truncate">{label}</span>
                 </button>
               );
             })}

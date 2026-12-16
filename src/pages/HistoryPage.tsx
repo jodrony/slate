@@ -27,6 +27,7 @@ import {
   isHabitScheduledOnDate,
   resolveScheduleForDate,
 } from '../engine/schedules';
+import { HapticManager } from '../services/haptics';
 import type { DailyTask, Habit, HabitLog } from '../types/models';
 
 interface HistoryPageProps {
@@ -202,6 +203,7 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
     viewMonth.year === currentYear && viewMonth.month === currentMonth;
 
   const shiftMonth = (delta: number) => {
+    void HapticManager.tick();
     setSlideAnim(delta < 0 ? 'animate-slide-left' : 'animate-slide-right');
     setViewMonth((prev) => {
       const nextDate = new Date(prev.year, prev.month + delta, 1);
@@ -210,10 +212,10 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
   };
 
   return (
-    <div className="space-y-5 px-4 pt-4">
+    <div className="space-y-5 px-[clamp(12px,4vw,20px)] pt-2">
       {/* Month Navigation Header */}
       <header className="flex items-center justify-between gap-2">
-        <h1 className="truncate text-[22px] font-semibold leading-[30px] tracking-[-0.02em] text-[var(--text-primary)]">
+        <h1 className="truncate text-[clamp(1.2rem,5.2vw,1.375rem)] font-semibold leading-[30px] tracking-[-0.02em] text-[var(--text-primary)]">
           {formatMonthYear(viewMonth.year, viewMonth.month)}
         </h1>
 
@@ -222,6 +224,7 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
             <button
               type="button"
               onClick={() => {
+                void HapticManager.tick();
                 setSlideAnim('animate-slide-right');
                 setViewMonth({ year: currentYear, month: currentMonth });
                 setSelectedDate(today);
@@ -282,7 +285,10 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
 
             <button
               type="button"
-              onClick={() => onOpenDateOnToday(activeSnapshotDate)}
+              onClick={() => {
+                void HapticManager.tick();
+                onOpenDateOnToday(activeSnapshotDate);
+              }}
               className="glass-lens inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
             >
               <span>Open</span>
@@ -430,11 +436,12 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
                 <button
                   key={habit.id}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    void HapticManager.tick();
                     setSelectedHabitId((prev) =>
                       prev === habit.id ? null : habit.id
-                    )
-                  }
+                    );
+                  }}
                   aria-pressed={isFiltered}
                   className={`flex min-h-[64px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-all duration-150 active:scale-[0.98] ${
                     isFiltered

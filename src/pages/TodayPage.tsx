@@ -13,6 +13,7 @@ import { TaskComposer } from '../components/tasks/TaskComposer';
 import { TaskRow } from '../components/tasks/TaskRow';
 import { addDays, getTodayDateString } from '../engine/dates';
 import { useTodayData } from '../hooks/useTodayData';
+import { HapticManager } from '../services/haptics';
 import type { DailyTask, Habit } from '../types/models';
 
 type HabitSheetState =
@@ -156,6 +157,7 @@ export function TodayPage({
     const dy = touch.clientY - state.startY;
 
     if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      void HapticManager.tick();
       if (dx < 0) {
         setDayAnimClass('animate-slide-right');
         onSelectDate(addDays(selectedDate, 1));
@@ -202,7 +204,7 @@ export function TodayPage({
         }
       />
 
-      <div className="space-y-4 px-4 pt-3">
+      <div className="space-y-4 px-[clamp(12px,4vw,20px)] pt-3">
         <TodaySegmentedControl
           activeSegment={activeSegment}
           onChange={handleSegmentChange}
@@ -264,7 +266,10 @@ export function TodayPage({
                         onSetValue={(habitId, val) =>
                           void setHabitLogValue(habitId, selectedDate, val)
                         }
-                        onEdit={(habit) => setSheetState({ open: true, habit })}
+                        onEdit={(habit) => {
+                          void HapticManager.heavy();
+                          setSheetState({ open: true, habit });
+                        }}
                       />
                     ))}
                   </div>
@@ -300,7 +305,10 @@ export function TodayPage({
                             currentTodayValue
                           )
                         }
-                        onEdit={(habit) => setSheetState({ open: true, habit })}
+                        onEdit={(habit) => {
+                          void HapticManager.heavy();
+                          setSheetState({ open: true, habit });
+                        }}
                       />
                     ))}
                   </div>

@@ -5,6 +5,7 @@ import type {
   DailyTaskExecution,
 } from '../../engine/analytics';
 import { parseLocalDate } from '../../engine/dates';
+import { HapticManager } from '../../services/haptics';
 
 interface WeeklyBarChartProps {
   weekDates: string[];
@@ -88,7 +89,10 @@ export function WeeklyBarChart({
             type="button"
             role="tab"
             aria-selected={signal === 'habits'}
-            onClick={() => onSignalChange('habits')}
+            onClick={() => {
+              if (signal !== 'habits') void HapticManager.tick();
+              onSignalChange('habits');
+            }}
             className={`relative z-10 min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
               signal === 'habits'
                 ? 'text-[var(--accent-habit)]'
@@ -101,7 +105,10 @@ export function WeeklyBarChart({
             type="button"
             role="tab"
             aria-selected={signal === 'tasks'}
-            onClick={() => onSignalChange('tasks')}
+            onClick={() => {
+              if (signal !== 'tasks') void HapticManager.tick();
+              onSignalChange('tasks');
+            }}
             className={`relative z-10 min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
               signal === 'tasks'
                 ? 'text-[var(--accent-task)]'
@@ -113,7 +120,7 @@ export function WeeklyBarChart({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-7 gap-1.5">
+      <div className="mt-4 grid grid-cols-7 gap-1">
         {weekDates.map((date, idx) => {
           const habitDay = dailyHabits[idx];
           const taskDay = dailyTasks[idx];
@@ -128,10 +135,13 @@ export function WeeklyBarChart({
             <button
               key={date}
               type="button"
-              onClick={() => setSelectedDay(date)}
+              onClick={() => {
+                if (date !== activeDay) void HapticManager.tick();
+                setSelectedDay(date);
+              }}
               aria-pressed={isSelected}
               aria-label={`${formatTightDay(date)} ${hasData ? `${pct}%` : 'no data'}`}
-              className={`flex min-h-[144px] cursor-pointer flex-col items-center justify-between rounded-2xl px-1 py-2 transition-all duration-150 active:scale-[0.96] ${
+              className={`flex min-h-[144px] w-full min-w-0 cursor-pointer flex-col items-center justify-between rounded-2xl px-0.5 py-2 transition-all duration-150 active:scale-[0.96] ${
                 isSelected ? 'glass-lens' : 'hover:bg-[var(--glass-track)]/40'
               }`}
             >
@@ -172,7 +182,10 @@ export function WeeklyBarChart({
 
         <button
           type="button"
-          onClick={() => onOpenDate(activeDay)}
+          onClick={() => {
+            void HapticManager.tick();
+            onOpenDate(activeDay);
+          }}
           className="glass-lens inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
         >
           <span>Open</span>

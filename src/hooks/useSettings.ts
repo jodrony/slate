@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFAULT_SETTINGS } from '../db/database';
+import { HapticManager } from '../services/haptics';
 import {
   isNativeNotificationSupported,
   syncEveningReminder,
@@ -11,10 +12,16 @@ export function useSettings() {
   const stored = useLiveQuery(() => db.settings.get('default'), []);
   const isNative = isNativeNotificationSupported();
 
-  const settings: AppSettings = stored ?? {
+  const settings: AppSettings = {
     ...DEFAULT_SETTINGS,
     reminderEnabled: isNative ? true : DEFAULT_SETTINGS.reminderEnabled,
+    ...(stored ?? {}),
+    hapticsEnabled: stored?.hapticsEnabled ?? true,
   };
+
+  useEffect(() => {
+    HapticManager.setEnabled(settings.hapticsEnabled ?? true);
+  }, [settings.hapticsEnabled]);
 
   useEffect(() => {
     if (!isNative) return;

@@ -106,6 +106,8 @@ export function validateBackupPayload(raw: unknown): SlateBackupPayload {
         typeof s.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(s.reminderTime)
           ? s.reminderTime
           : '21:30',
+      hapticsEnabled:
+        typeof s.hapticsEnabled === 'boolean' ? s.hapticsEnabled : true,
     }));
 
   return {

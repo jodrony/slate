@@ -17,6 +17,7 @@ import {
   upsertScheduleRule,
 } from '../engine/schedules';
 import {
+  HapticManager,
   triggerLightImpact,
   triggerSuccessHaptic,
 } from '../services/haptics';
@@ -180,6 +181,24 @@ export function useTodayData(selectedDate: string, today: string) {
         habitConsistency.percentage < 100
       ) {
         void triggerSuccessHaptic();
+        return;
+      }
+
+      const targetHabit = habits.find((h) => h.id === habitId);
+      if (targetHabit) {
+        const prevQuota = calculateWeeklyQuotaProgress(
+          targetHabit,
+          weekLogs,
+          date
+        );
+        const nextQuota = calculateWeeklyQuotaProgress(
+          targetHabit,
+          simulatedLogs,
+          date
+        );
+        if (prevQuota && nextQuota && !prevQuota.isComplete && nextQuota.isComplete) {
+          void triggerSuccessHaptic();
+        }
       }
     },
     [habits, weekLogs, habitConsistency.percentage]
@@ -357,6 +376,7 @@ export function useTodayData(selectedDate: string, today: string) {
 
   const moveTaskToToday = useCallback(
     async (task: DailyTask) => {
+      void HapticManager.heavy();
       const { updatedOriginal, newTask } = carryTaskForward(task, today);
       await db.transaction('rw', db.tasks, async () => {
         await db.tasks.put(updatedOriginal);
