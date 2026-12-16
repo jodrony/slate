@@ -33,6 +33,7 @@ import type { DailyTask, Habit, HabitLog } from '../types/models';
 import { useSlateMotion } from '../utils/motionPresets';
 
 interface HistoryPageProps {
+  activationCount?: number;
   onOpenDateOnToday: (date: string) => void;
 }
 
@@ -52,7 +53,10 @@ function formatFullDate(dateStr: string): string {
   }).format(parseLocalDate(dateStr));
 }
 
-export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
+export function HistoryPage({
+  activationCount = 0,
+  onOpenDateOnToday,
+}: HistoryPageProps) {
   const { cardRevealTransition, tapProps, isOff } = useSlateMotion();
   const today = getTodayDateString();
   const todayDate = parseLocalDate(today);
@@ -162,31 +166,44 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
   );
 
   const snapshotItems = useMemo(() => {
-    const logMap = new Map<string, number>();
+    const logMap = new Map<string, HabitLog>();
     for (const log of allLogs) {
       if (log.date === activeSnapshotDate) {
-        logMap.set(log.habitId, log.value);
+        logMap.set(log.habitId, log);
       }
     }
 
     const fixedHabits = habits
       .filter((h) => isHabitScheduledOnDate(h, activeSnapshotDate))
       .map((habit) => {
-        const value = logMap.get(habit.id) ?? 0;
+        const log = logMap.get(habit.id);
+        const value = log?.value ?? 0;
         const progress = getHabitDayProgress(habit, value);
-        return { habit, value, isComplete: progress.isComplete };
+        return {
+          habit,
+          value,
+          note: log?.note,
+          isComplete: progress.isComplete,
+        };
       });
 
     const quotaLogs = habits
       .filter((h) => {
         if (!isHabitActiveOnDate(h, activeSnapshotDate)) return false;
         const rule = resolveScheduleForDate(h, activeSnapshotDate);
-        return rule?.type === 'weekly_quota' && (logMap.get(h.id) ?? 0) > 0;
+        return (
+          rule?.type === 'weekly_quota' &&
+          ((logMap.get(h.id)?.value ?? 0) > 0 || Boolean(logMap.get(h.id)?.note))
+        );
       })
-      .map((habit) => ({
-        habit,
-        value: logMap.get(habit.id) ?? 0,
-      }));
+      .map((habit) => {
+        const log = logMap.get(habit.id);
+        return {
+          habit,
+          value: log?.value ?? 0,
+          note: log?.note,
+        };
+      });
 
     const tasks = allTasks.filter((t) => t.date === activeSnapshotDate);
 
@@ -265,8 +282,11 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
         </div>
       </header>
 
-      <div
-        key={`${viewMonth.year}-${viewMonth.month}`}
+      <motion.div
+        key={`${activationCount}-${viewMonth.year}-${viewMonth.month}`}
+        initial={isOff || activationCount === 0 ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={cardRevealTransition}
         className={`space-y-5 ${slideAnim}`}
       >
         {/* Monthly Heatmap */}
@@ -339,22 +359,29 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
             </p>
           ) : (
             <div className="space-y-2 border-t border-[var(--glass-divider)] pt-2.5 text-[13px]">
-              {snapshotItems.fixedHabits.map(({ habit, value, isComplete }) => (
+              {snapshotItems.fixedHabits.map(({ habit, value, note, isComplete }) => (
                 <div
                   key={habit.id}
-                  className="flex items-center justify-between gap-2"
+                  className="flex items-start justify-between gap-2"
                 >
-                  <span
-                    className={`truncate ${
-                      isComplete
-                        ? 'text-[var(--text-primary)]'
-                        : 'text-[var(--text-muted)] opacity-75'
-                    }`}
-                  >
-                    {habit.icon ? `${habit.icon} ` : ''}
-                    {habit.title}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1 font-mono text-[12px] tabular-nums">
+                  <div className="min-w-0 flex-1">
+                    <span
+                      className={`block truncate ${
+                        isComplete
+                          ? 'text-[var(--text-primary)]'
+                          : 'text-[var(--text-muted)] opacity-75'
+                      }`}
+                    >
+                      {habit.icon ? `${habit.icon} ` : ''}
+                      {habit.title}
+                    </span>
+                    {note && (
+                      <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                        {note}
+                      </p>
+                    )}
+                  </div>
+                  <span className="mt-0.5 flex shrink-0 items-center gap-1 font-mono text-[12px] tabular-nums">
                     {habit.target ? (
                       <span
                         className={
@@ -380,16 +407,23 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
                 </div>
               ))}
 
-              {snapshotItems.quotaLogs.map(({ habit, value }) => (
+              {snapshotItems.quotaLogs.map(({ habit, value, note }) => (
                 <div
                   key={habit.id}
-                  className="flex items-center justify-between gap-2"
+                  className="flex items-start justify-between gap-2"
                 >
-                  <span className="truncate text-[var(--text-primary)]">
-                    {habit.icon ? `${habit.icon} ` : ''}
-                    {habit.title}
-                  </span>
-                  <span className="shrink-0 font-mono text-[12px] text-[var(--accent-sand)] tabular-nums">
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-[var(--text-primary)]">
+                      {habit.icon ? `${habit.icon} ` : ''}
+                      {habit.title}
+                    </span>
+                    {note && (
+                      <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                        {note}
+                      </p>
+                    )}
+                  </div>
+                  <span className="mt-0.5 shrink-0 font-mono text-[12px] text-[var(--accent-sand)] tabular-nums">
                     +{value}
                   </span>
                 </div>
@@ -435,7 +469,7 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
             </motion.div>
           </AnimatePresence>
         </section>
-      </div>
+      </motion.div>
 
       {/* Interactive Streaks -> Tap to filter heatmap */}
       <section aria-label="Streaks" className="space-y-2.5">

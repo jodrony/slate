@@ -39,7 +39,8 @@ function validateHabitLog(item: unknown): item is HabitLog {
     typeof item.habitId === 'string' &&
     typeof item.date === 'string' &&
     typeof item.value === 'number' &&
-    Number.isFinite(item.value)
+    Number.isFinite(item.value) &&
+    (item.note === undefined || typeof item.note === 'string')
   );
 }
 
@@ -112,6 +113,8 @@ export function validateBackupPayload(raw: unknown): SlateBackupPayload {
         s.motionMode === 'reduced' || s.motionMode === 'off'
           ? s.motionMode
           : 'fluid',
+      autoSortCompleted:
+        typeof s.autoSortCompleted === 'boolean' ? s.autoSortCompleted : true,
     }));
 
   return {

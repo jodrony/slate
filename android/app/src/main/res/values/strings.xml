@@ -4,4 +4,8 @@
     <string name="title_activity_main">SLATE</string>
     <string name="package_name">com.jodrony.slate</string>
     <string name="custom_url_scheme">com.jodrony.slate</string>
+    <string name="shortcut_new_task_short">New Task</string>
+    <string name="shortcut_new_task_long">Add a task to Today</string>
+    <string name="shortcut_today_habits_short">Today\'s Habits</string>
+    <string name="shortcut_today_habits_long">Check off today\'s habits</string>
 </resources>

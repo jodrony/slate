@@ -15,6 +15,12 @@ export class SlateDatabase extends Dexie {
       tasks: 'id, date, status, rootTaskId',
       settings: 'id',
     });
+    this.version(2).stores({
+      habits: 'id, archivedAt',
+      habitLogs: 'id, habitId, date, [habitId+date]',
+      tasks: 'id, date, status, rootTaskId',
+      settings: 'id',
+    });
   }
 }
 
@@ -25,4 +31,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   reminderEnabled: false,
   reminderTime: '21:30',
+  autoSortCompleted: true,
 };

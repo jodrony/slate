@@ -14,6 +14,7 @@ interface WeeklyBarChartProps {
   dailyHabits: DailyHabitConsistency[];
   dailyTasks: DailyTaskExecution[];
   today: string;
+  reentryKey?: string | number;
   signal: 'habits' | 'tasks';
   onSignalChange: (signal: 'habits' | 'tasks') => void;
   onOpenDate: (date: string) => void;
@@ -34,11 +35,12 @@ export function WeeklyBarChart({
   dailyHabits,
   dailyTasks,
   today,
+  reentryKey,
   signal,
   onSignalChange,
   onOpenDate,
 }: WeeklyBarChartProps) {
-  const { pillTransition, tapProps } = useSlateMotion();
+  const { isOff, isFluid, pillTransition, tapProps } = useSlateMotion();
   const defaultSelected = weekDates.includes(today) ? today : weekDates[0];
   const [selectedDay, setSelectedDay] = useState<string>(defaultSelected);
 
@@ -171,9 +173,22 @@ export function WeeklyBarChart({
               </span>
 
               <div className="flex h-24 w-3.5 items-end overflow-hidden rounded-full bg-[var(--glass-track)] p-0.5">
-                <div
+                <motion.div
+                  key={reentryKey ?? 'week-bar'}
+                  initial={isOff ? false : { scaleY: 0 }}
+                  animate={{ scaleY: 1 }}
+                  transition={
+                    isOff
+                      ? { duration: 0 }
+                      : {
+                          duration: 0.25,
+                          delay: isFluid ? idx * 0.025 : 0,
+                          ease: [0.22, 1, 0.36, 1],
+                        }
+                  }
                   className="w-full rounded-full transition-[height] duration-200 ease-out"
                   style={{
+                    transformOrigin: 'bottom',
                     height: hasData && pct > 0 ? `${Math.max(10, pct)}%` : '0%',
                     backgroundColor: fillColor,
                   }}

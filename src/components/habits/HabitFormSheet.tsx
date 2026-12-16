@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { getMondayOfWeek, getNextMonday } from '../../engine/dates';
 import { resolveScheduleForDate } from '../../engine/schedules';
@@ -8,6 +8,15 @@ import type { HabitDraftInput } from '../../hooks/useTodayData';
 import { useRegisterModal } from '../../hooks/useViewportAndModal';
 import { HapticManager } from '../../services/haptics';
 import type { Habit, ScheduleRule } from '../../types/models';
+import { extractEmojiGrapheme } from '../../utils/batchParsers';
+import {
+  getContrastIconColor,
+  hexToHsl,
+  hexToTintBg,
+  hexToTintBorder,
+  hslToHex,
+  normalizeHex,
+} from '../../utils/colorUtils';
 import { useSlateMotion } from '../../utils/motionPresets';
 import { HoldToDeleteButton } from './HoldToDeleteButton';
 
@@ -101,7 +110,14 @@ export function HabitFormSheet({
   );
   const [icon, setIcon] = useState(habit?.icon ?? '');
   const [color, setColor] = useState(habit?.color ?? '');
+  const isInitialCustomColor =
+    Boolean(habit?.color) && !HABIT_COLOR_OPTIONS.includes(habit?.color ?? '');
+  const [customColorOpen, setCustomColorOpen] = useState(isInitialCustomColor);
+  const emojiInputRef = useRef<HTMLInputElement | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const activeHexForPicker = normalizeHex(color) ?? '#94CEBC';
+  const activeHsl = hexToHsl(activeHexForPicker);
 
   const nextMonday = getNextMonday(today);
   const currentMonday = getMondayOfWeek(today);
@@ -163,8 +179,12 @@ export function HabitFormSheet({
       };
     }
 
-    const parsedTarget = Math.max(1, Number(targetValue) || 1);
-    const parsedStep = Math.max(0.5, Number(step) || 1);
+    const rawTarget = Number(targetValue);
+    const rawStep = Number(step);
+    const parsedTarget =
+      Number.isFinite(rawTarget) && rawTarget >= 1 ? rawTarget : 1;
+    const parsedStep =
+      Number.isFinite(rawStep) && rawStep >= 0.5 ? rawStep : 1;
 
     setSaving(true);
     try {
@@ -502,7 +522,7 @@ export function HabitFormSheet({
                           <button
                             type="button"
                             onClick={() => setIcon('')}
-                            className="min-h-[32px] cursor-pointer text-[11px] text-[var(--text-secondary)] underline"
+                            className="min-h-[36px] cursor-pointer px-1 text-[11px] text-[var(--text-secondary)] underline"
                           >
                             Clear
                           </button>
@@ -512,36 +532,75 @@ export function HabitFormSheet({
                         {HABIT_EMOJI_OPTIONS.map((emoji) => {
                           const active = icon === emoji;
                           return (
-                            <button
+                            <motion.button
                               key={emoji}
                               type="button"
+                              whileTap={tapProps.whileTap}
+                              transition={tapProps.transition}
                               onClick={() => {
                                 void HapticManager.navTick();
                                 setIcon(active ? '' : emoji);
                               }}
-                              className={`flex min-h-[44px] w-full min-w-0 cursor-pointer items-center justify-center rounded-full text-lg transition-all duration-100 active:scale-[0.96] ${
+                              className={`flex min-h-[44px] w-full min-w-0 cursor-pointer items-center justify-center rounded-full text-lg ${
                                 active
                                   ? 'glass-pill ring-2 ring-[var(--accent-habit)]'
                                   : 'glass-surface'
                               }`}
                             >
                               {emoji}
-                            </button>
+                            </motion.button>
                           );
                         })}
+                      </div>
+
+                      {/* Custom Emoji Keyboard Slot */}
+                      <div className="mt-2 flex items-center gap-2">
+                        <label
+                          htmlFor="habit-custom-emoji"
+                          className={`glass-surface relative flex min-h-[44px] flex-1 cursor-pointer items-center justify-between rounded-full px-3.5 text-[13px] font-medium ${
+                            icon && !HABIT_EMOJI_OPTIONS.includes(icon)
+                              ? 'ring-1 ring-[var(--accent-habit)]'
+                              : ''
+                          }`}
+                        >
+                          <span className="text-[var(--text-secondary)]">
+                            {icon && !HABIT_EMOJI_OPTIONS.includes(icon)
+                              ? `Custom: ${icon}`
+                              : '😊 Pick any emoji'}
+                          </span>
+                          <input
+                            ref={emojiInputRef}
+                            id="habit-custom-emoji"
+                            type="text"
+                            value=""
+                            onChange={(e) => {
+                              const picked = extractEmojiGrapheme(e.target.value);
+                              if (picked) {
+                                void HapticManager.navTick();
+                                setIcon(picked);
+                              }
+                            }}
+                            placeholder="Type"
+                            aria-label="Pick any custom emoji from keyboard"
+                            className="w-16 bg-transparent text-right text-[16px] text-[var(--text-primary)] placeholder:text-[12px] placeholder:text-[var(--text-muted)] focus:outline-none"
+                          />
+                        </label>
                       </div>
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between">
                         <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-                          Pastel Tint (Optional)
+                          Accent Tint (Optional)
                         </span>
                         {color && (
                           <button
                             type="button"
-                            onClick={() => setColor('')}
-                            className="min-h-[32px] cursor-pointer text-[11px] text-[var(--text-secondary)] underline"
+                            onClick={() => {
+                              setColor('');
+                              setCustomColorOpen(false);
+                            }}
+                            className="min-h-[36px] cursor-pointer px-1 text-[11px] text-[var(--text-secondary)] underline"
                           >
                             Default
                           </button>
@@ -551,15 +610,18 @@ export function HabitFormSheet({
                         {HABIT_COLOR_OPTIONS.map((hex) => {
                           const active = color === hex;
                           return (
-                            <button
+                            <motion.button
                               key={hex}
                               type="button"
+                              whileTap={tapProps.whileTap}
+                              transition={tapProps.transition}
                               onClick={() => {
                                 void HapticManager.navTick();
+                                setCustomColorOpen(false);
                                 setColor(active ? '' : hex);
                               }}
                               aria-label={`Select pastel color ${hex}`}
-                              className={`flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full transition-all duration-100 active:scale-[0.96] ${
+                              className={`flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full ${
                                 active
                                   ? 'glass-pill ring-2 ring-[var(--accent-habit)]'
                                   : 'glass-surface'
@@ -569,10 +631,155 @@ export function HabitFormSheet({
                                 className="h-5 w-5 rounded-full"
                                 style={{ backgroundColor: hex }}
                               />
-                            </button>
+                            </motion.button>
                           );
                         })}
+
+                        <motion.button
+                          type="button"
+                          whileTap={tapProps.whileTap}
+                          transition={tapProps.transition}
+                          onClick={() => {
+                            void HapticManager.navTick();
+                            const nextOpen = !customColorOpen;
+                            setCustomColorOpen(nextOpen);
+                            if (nextOpen && !color) {
+                              setColor('#94CEBC');
+                            }
+                          }}
+                          aria-expanded={customColorOpen}
+                          aria-label="Custom color picker"
+                          className={`flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full ${
+                            customColorOpen ||
+                            (color && !HABIT_COLOR_OPTIONS.includes(color))
+                              ? 'glass-pill ring-2 ring-[var(--accent-habit)]'
+                              : 'glass-surface'
+                          }`}
+                        >
+                          <span
+                            className="flex h-6 w-6 items-center justify-center rounded-full"
+                            style={{
+                              background:
+                                'conic-gradient(from 0deg, #94CEBC, #A3BCE6, #C1B3E6, #E3AFC0, #E8B8A2, #E4D19E, #94CEBC)',
+                            }}
+                          >
+                            <Plus className="h-3.5 w-3.5 text-[#0F172A]" strokeWidth={2.5} />
+                          </span>
+                        </motion.button>
                       </div>
+
+                      <AnimatePresence initial={false}>
+                        {customColorOpen && (
+                          <motion.div
+                            key="custom-color-studio"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={accordionTransition}
+                            className="overflow-hidden"
+                          >
+                            <div className="glass-surface mt-2.5 space-y-3 rounded-[20px] p-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--text-secondary)]">
+                                  <input
+                                    type="color"
+                                    value={activeHexForPicker}
+                                    onChange={(e) =>
+                                      setColor(e.target.value.toUpperCase())
+                                    }
+                                    aria-label="Choose custom hex color"
+                                    className="h-8 w-8 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                                  />
+                                  <span className="font-mono text-[12px] text-[var(--text-primary)] tabular-nums">
+                                    {activeHexForPicker}
+                                  </span>
+                                </label>
+
+                                <span
+                                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium"
+                                  style={{
+                                    backgroundColor: hexToTintBg(
+                                      activeHexForPicker,
+                                      0.16
+                                    ),
+                                    borderColor: hexToTintBorder(
+                                      activeHexForPicker,
+                                      0.36
+                                    ),
+                                    color: 'var(--text-primary)',
+                                  }}
+                                >
+                                  <span
+                                    className="flex h-4 w-4 items-center justify-center rounded-full"
+                                    style={{
+                                      backgroundColor: activeHexForPicker,
+                                      color:
+                                        getContrastIconColor(activeHexForPicker),
+                                    }}
+                                  >
+                                    <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                                  </span>
+                                  <span>{title.trim() || 'Preview'}</span>
+                                </span>
+                              </div>
+
+                              <div className="space-y-2">
+                                <label className="block">
+                                  <span className="flex justify-between text-[11px] text-[var(--text-muted)]">
+                                    <span>Hue</span>
+                                    <span className="font-mono tabular-nums">
+                                      {activeHsl.h}°
+                                    </span>
+                                  </span>
+                                  <input
+                                    type="range"
+                                    min={0}
+                                    max={359}
+                                    value={activeHsl.h}
+                                    onChange={(e) => {
+                                      const h = Number(e.target.value);
+                                      setColor(
+                                        hslToHex(
+                                          h,
+                                          Math.max(36, activeHsl.s || 48),
+                                          Math.min(82, Math.max(42, activeHsl.l || 68))
+                                        )
+                                      );
+                                    }}
+                                    className="mt-1 h-2 w-full cursor-pointer accent-[var(--accent-habit)]"
+                                  />
+                                </label>
+
+                                <label className="block">
+                                  <span className="flex justify-between text-[11px] text-[var(--text-muted)]">
+                                    <span>Lightness</span>
+                                    <span className="font-mono tabular-nums">
+                                      {activeHsl.l}%
+                                    </span>
+                                  </span>
+                                  <input
+                                    type="range"
+                                    min={35}
+                                    max={85}
+                                    value={activeHsl.l}
+                                    onChange={(e) => {
+                                      const l = Number(e.target.value);
+                                      setColor(
+                                        hslToHex(
+                                          activeHsl.h,
+                                          Math.max(36, activeHsl.s || 48),
+                                          l
+                                        )
+                                      );
+                                    }}
+                                    className="mt-1 h-2 w-full cursor-pointer accent-[var(--accent-habit)]"
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                     </div>
                   </motion.div>

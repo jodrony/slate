@@ -22,6 +22,7 @@ import type { DailyTask, Habit, HabitLog } from '../types/models';
 import { useSlateMotion } from '../utils/motionPresets';
 
 interface WeekPageProps {
+  activationCount?: number;
   signal: 'habits' | 'tasks';
   onSignalChange: (signal: 'habits' | 'tasks') => void;
   onOpenDateOnToday: (date: string) => void;
@@ -44,11 +45,12 @@ function formatWeekRange(weekDates: string[]): string {
 }
 
 export function WeekPage({
+  activationCount = 0,
   signal,
   onSignalChange,
   onOpenDateOnToday,
 }: WeekPageProps) {
-  const { tapProps } = useSlateMotion();
+  const { isOff, isFluid, cardRevealTransition, tapProps } = useSlateMotion();
   const today = getTodayDateString();
   const currentWeekMonday = getMondayOfWeek(today);
   const [weekMonday, setWeekMonday] = useState(currentWeekMonday);
@@ -79,6 +81,8 @@ export function WeekPage({
   );
 
   const isCurrentWeek = weekMonday === currentWeekMonday;
+  const reentryKey = `${activationCount}-${weekMonday}`;
+  const chartReentryKey = `${activationCount}-${signal}-${weekMonday}`;
 
   const stepWeek = (deltaDays: number) => {
     void HapticManager.navTick();
@@ -152,6 +156,7 @@ export function WeekPage({
               percentage={summary.habitPercentage}
               strokeColor="var(--accent-habit)"
               hasData={summary.hasScheduledHabits}
+              resetTrigger={reentryKey}
             />
             <div className="min-w-0">
               <p className="truncate text-[12px] font-medium text-[var(--text-secondary)]">
@@ -159,7 +164,12 @@ export function WeekPage({
               </p>
               <p className="font-mono text-[clamp(1.125rem,5vw,1.375rem)] font-semibold leading-tight text-[var(--text-primary)] tabular-nums">
                 {summary.hasScheduledHabits ? (
-                  <AnimatedNumber value={summary.habitPercentage} suffix="%" />
+                  <AnimatedNumber
+                    value={summary.habitPercentage}
+                    suffix="%"
+                    durationMs={260}
+                    resetTrigger={reentryKey}
+                  />
                 ) : (
                   '—'
                 )}
@@ -179,6 +189,7 @@ export function WeekPage({
               percentage={summary.taskPercentage}
               strokeColor="var(--accent-task)"
               hasData={summary.hasTasks}
+              resetTrigger={reentryKey}
             />
             <div className="min-w-0">
               <p className="truncate text-[12px] font-medium text-[var(--text-secondary)]">
@@ -186,7 +197,12 @@ export function WeekPage({
               </p>
               <p className="font-mono text-[clamp(1.125rem,5vw,1.375rem)] font-semibold leading-tight text-[var(--text-primary)] tabular-nums">
                 {summary.hasTasks ? (
-                  <AnimatedNumber value={summary.taskPercentage} suffix="%" />
+                  <AnimatedNumber
+                    value={summary.taskPercentage}
+                    suffix="%"
+                    durationMs={260}
+                    resetTrigger={reentryKey}
+                  />
                 ) : (
                   '—'
                 )}
@@ -206,13 +222,25 @@ export function WeekPage({
           dailyHabits={summary.dailyHabits}
           dailyTasks={summary.dailyTasks}
           today={today}
+          reentryKey={chartReentryKey}
           signal={signal}
           onSignalChange={onSignalChange}
           onOpenDate={onOpenDateOnToday}
         />
 
         {/* Per-Habit Weekly Consistency List */}
-        <section
+        <motion.section
+          key={reentryKey}
+          initial={isOff ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            isOff
+              ? { duration: 0 }
+              : {
+                  ...cardRevealTransition,
+                  delay: isFluid ? 0.04 : 0,
+                }
+          }
           aria-label="Per-habit weekly consistency"
           className="space-y-2.5"
         >
@@ -327,7 +355,7 @@ export function WeekPage({
               No active habits recorded during this week.
             </div>
           )}
-        </section>
+        </motion.section>
       </div>
     </div>
   );

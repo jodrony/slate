@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { motion } from 'motion/react';
 import type {
   DailyHabitConsistency,
   DailyTaskExecution,
 } from '../../engine/analytics';
 import type { WeekStripDaySummary } from '../../hooks/useTodayData';
 import { HapticManager } from '../../services/haptics';
+import { useSlateMotion } from '../../utils/motionPresets';
 import type { TodaySegment } from '../layout/TodaySegmentedControl';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ProgressRing } from './ProgressRing';
@@ -12,6 +14,7 @@ import { ProgressRing } from './ProgressRing';
 interface DailyProgressHeaderProps {
   mode: TodaySegment;
   selectedDate: string;
+  reentryKey?: string | number;
   habitConsistency: DailyHabitConsistency;
   taskExecution: DailyTaskExecution;
   weekStripDays: WeekStripDaySummary[];
@@ -33,11 +36,13 @@ const SPARKLE_MOTES = [
 export function DailyProgressHeader({
   mode,
   selectedDate,
+  reentryKey,
   habitConsistency,
   taskExecution,
   weekStripDays,
   onOpenWeek,
 }: DailyProgressHeaderProps) {
+  const { isOff, isFluid, tapProps } = useSlateMotion();
   const isHabits = mode === 'habits';
   const hasData = isHabits
     ? habitConsistency.hasScheduledHabits
@@ -148,6 +153,7 @@ export function DailyProgressHeader({
               percentage={activePct}
               strokeColor={accentColor}
               hasData={hasData}
+              resetTrigger={reentryKey}
             />
           </div>
 
@@ -168,7 +174,12 @@ export function DailyProgressHeader({
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <p className="font-mono text-[clamp(1.25rem,5.5vw,1.625rem)] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] tabular-nums">
                 {hasData ? (
-                  <AnimatedNumber value={activePct} suffix="%" />
+                  <AnimatedNumber
+                    value={activePct}
+                    suffix="%"
+                    durationMs={260}
+                    resetTrigger={reentryKey}
+                  />
                 ) : (
                   '—'
                 )}
@@ -188,14 +199,16 @@ export function DailyProgressHeader({
         </div>
 
         {/* Live 7-Day Mini-Pulse -> Tap opens Week Screen */}
-        <button
+        <motion.button
           type="button"
+          whileTap={tapProps.whileTap}
+          transition={tapProps.transition}
           onClick={() => {
             void HapticManager.navTick();
             onOpenWeek(isHabits ? 'habits' : 'tasks');
           }}
           aria-label={`View weekly ${label.toLowerCase()} breakdown`}
-          className="flex min-h-[54px] shrink-0 cursor-pointer items-end gap-1 rounded-[18px] px-1.5 py-1.5 transition-all duration-150 hover:bg-[var(--glass-track)]/40 active:scale-[0.96] sm:gap-1.5 sm:px-2"
+          className="flex min-h-[54px] shrink-0 cursor-pointer items-end gap-1 rounded-[18px] px-1.5 py-1.5 transition-colors duration-150 hover:bg-[var(--glass-track)]/40 sm:gap-1.5 sm:px-2"
         >
           {weekStripDays.map((day, idx) => {
             const stat = isHabits ? day.habitConsistency : day.taskExecution;
@@ -211,9 +224,22 @@ export function DailyProgressHeader({
                 className="flex flex-col items-center gap-1"
               >
                 <div className="flex h-9 w-1.5 items-end overflow-hidden rounded-full bg-[var(--glass-track)]">
-                  <div
+                  <motion.div
+                    key={reentryKey ?? 'pulse'}
+                    initial={isOff ? false : { scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={
+                      isOff
+                        ? { duration: 0 }
+                        : {
+                            duration: 0.24,
+                            delay: isFluid ? idx * 0.025 : 0,
+                            ease: [0.22, 1, 0.36, 1],
+                          }
+                    }
                     className="w-full rounded-full transition-[height] duration-200 ease-out"
                     style={{
+                      transformOrigin: 'bottom',
                       height:
                         dayHasData && pct > 0 ? `${Math.max(14, pct)}%` : '0%',
                       backgroundColor: accentColor,
@@ -232,7 +258,7 @@ export function DailyProgressHeader({
               </div>
             );
           })}
-        </button>
+        </motion.button>
       </div>
     </section>
   );

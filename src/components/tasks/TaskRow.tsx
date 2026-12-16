@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { CalendarArrowUp, Copy, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { calculateNumericalProgress } from '../../engine/analytics';
 import type { DailyTask } from '../../types/models';
@@ -10,10 +10,12 @@ interface TaskRowProps {
   onToggle: (task: DailyTask) => void;
   onIncrement: (task: DailyTask, delta: number) => void;
   onSetValue: (task: DailyTask, value: number) => void;
+  onMoveToTomorrow: (task: DailyTask) => void;
+  onDuplicate: (task: DailyTask) => void;
   onDelete: (task: DailyTask) => void;
 }
 
-function AnimatedTaskCheckSvg() {
+function AnimatedTaskCheckSvg({ instant }: { instant: boolean }) {
   return (
     <svg
       viewBox="0 0 16 16"
@@ -21,13 +23,15 @@ function AnimatedTaskCheckSvg() {
       fill="none"
       aria-hidden="true"
     >
-      <path
+      <motion.path
         d="M3.2 8.4L6.4 11.4L12.8 4.8"
         stroke="currentColor"
         strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="animate-check-draw"
+        initial={instant ? false : { pathLength: 0 }}
+        animate={{ pathLength: 1 }}
+        transition={instant ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
       />
     </svg>
   );
@@ -38,9 +42,11 @@ export function TaskRow({
   onToggle,
   onIncrement,
   onSetValue,
+  onMoveToTomorrow,
+  onDuplicate,
   onDelete,
 }: TaskRowProps) {
-  const { tapProps } = useSlateMotion();
+  const { isOff, isReduced, quickTapProps, tapProps } = useSlateMotion();
   const [editingValue, setEditingValue] = useState(false);
   const [draftValue, setDraftValue] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -98,12 +104,12 @@ export function TaskRow({
   if (!task.target) {
     return (
       <div
-        className={`flex min-h-[60px] items-center justify-between gap-2 px-3.5 py-2 transition-all duration-150 ease-out ${collapseClass}`}
+        className={`flex min-h-[60px] items-center justify-between gap-1 px-3.5 py-2 transition-all duration-150 ease-out ${collapseClass}`}
       >
         <motion.button
           type="button"
-          whileTap={tapProps.whileTap}
-          transition={tapProps.transition}
+          whileTap={quickTapProps.whileTap}
+          transition={quickTapProps.transition}
           onClick={() => {
             if (!isCompleted) {
               setRippleKey((k) => k + 1);
@@ -111,22 +117,29 @@ export function TaskRow({
             onToggle(task);
           }}
           aria-pressed={isCompleted}
-          className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl pr-2 text-left"
+          className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl pr-1 text-left"
         >
           <span className="relative flex h-[26px] w-[26px] shrink-0 items-center justify-center">
-            {rippleKey > 0 && isCompleted && (
-              <span
+            {rippleKey > 0 && isCompleted && !isOff && !isReduced && (
+              <motion.span
                 key={rippleKey}
                 aria-hidden="true"
-                className="animate-check-ripple pointer-events-none absolute inset-0 rounded-full"
+                initial={{ opacity: 0.6, scale: 0.9 }}
+                animate={{ opacity: 0, scale: 1.85 }}
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                className="pointer-events-none absolute inset-0 rounded-full"
                 style={{ border: '2px solid var(--accent-task)' }}
               />
             )}
-            <span
+            <motion.span
               aria-hidden="true"
-              className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-all duration-150 ${
-                isCompleted ? 'animate-check-pop' : ''
-              }`}
+              animate={
+                isCompleted && !isOff && !isReduced
+                  ? { scale: [0.9, 1.05, 1] }
+                  : { scale: 1 }
+              }
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-colors duration-150"
               style={
                 isCompleted
                   ? {
@@ -140,8 +153,10 @@ export function TaskRow({
                     }
               }
             >
-              {isCompleted && <AnimatedTaskCheckSvg />}
-            </span>
+              {isCompleted && (
+                <AnimatedTaskCheckSvg instant={isOff || isReduced} />
+              )}
+            </motion.span>
           </span>
 
           <span
@@ -155,16 +170,44 @@ export function TaskRow({
           </span>
         </motion.button>
 
-        <motion.button
-          type="button"
-          whileTap={tapProps.whileTap}
-          transition={tapProps.transition}
-          onClick={triggerAnimatedDelete}
-          aria-label={`Delete task ${task.title}`}
-          className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)]"
-        >
-          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-        </motion.button>
+        <div className="flex shrink-0 items-center">
+          {!isCompleted && (
+            <motion.button
+              type="button"
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
+              onClick={() => onMoveToTomorrow(task)}
+              aria-label={`Move ${task.title} to tomorrow`}
+              title="Move to tomorrow"
+              className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--accent-sand)]"
+            >
+              <CalendarArrowUp className="h-4 w-4" strokeWidth={1.75} />
+            </motion.button>
+          )}
+
+          <motion.button
+            type="button"
+            whileTap={tapProps.whileTap}
+            transition={tapProps.transition}
+            onClick={() => onDuplicate(task)}
+            aria-label={`Duplicate ${task.title}`}
+            title="Duplicate task"
+            className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--accent-task)]"
+          >
+            <Copy className="h-4 w-4" strokeWidth={1.75} />
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={tapProps.whileTap}
+            transition={tapProps.transition}
+            onClick={triggerAnimatedDelete}
+            aria-label={`Delete task ${task.title}`}
+            className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)]"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+          </motion.button>
+        </div>
       </div>
     );
   }
@@ -188,13 +231,13 @@ export function TaskRow({
 
   return (
     <div
-      className={`flex min-h-[62px] items-center justify-between gap-2 px-3.5 py-2.5 transition-all duration-150 ease-out ${collapseClass}`}
+      className={`flex min-h-[62px] items-center justify-between gap-1 px-3.5 py-2.5 transition-all duration-150 ease-out ${collapseClass}`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <motion.button
           type="button"
-          whileTap={tapProps.whileTap}
-          transition={tapProps.transition}
+          whileTap={quickTapProps.whileTap}
+          transition={quickTapProps.transition}
           onClick={() => {
             if (!isCompleted) {
               setRippleKey((k) => k + 1);
@@ -206,19 +249,26 @@ export function TaskRow({
           className="-ml-2 flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full"
         >
           <span className="relative flex h-[26px] w-[26px] items-center justify-center">
-            {rippleKey > 0 && isCompleted && (
-              <span
+            {rippleKey > 0 && isCompleted && !isOff && !isReduced && (
+              <motion.span
                 key={rippleKey}
                 aria-hidden="true"
-                className="animate-check-ripple pointer-events-none absolute inset-0 rounded-full"
+                initial={{ opacity: 0.6, scale: 0.9 }}
+                animate={{ opacity: 0, scale: 1.85 }}
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                className="pointer-events-none absolute inset-0 rounded-full"
                 style={{ border: '2px solid var(--accent-task)' }}
               />
             )}
-            <span
+            <motion.span
               aria-hidden="true"
-              className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-all duration-150 ${
-                isCompleted ? 'animate-check-pop' : ''
-              }`}
+              animate={
+                isCompleted && !isOff && !isReduced
+                  ? { scale: [0.9, 1.05, 1] }
+                  : { scale: 1 }
+              }
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-colors duration-150"
               style={
                 isCompleted
                   ? {
@@ -232,8 +282,10 @@ export function TaskRow({
                     }
               }
             >
-              {isCompleted && <AnimatedTaskCheckSvg />}
-            </span>
+              {isCompleted && (
+                <AnimatedTaskCheckSvg instant={isOff || isReduced} />
+              )}
+            </motion.span>
           </span>
         </motion.button>
 
@@ -256,7 +308,7 @@ export function TaskRow({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-0.5">
         {editingValue ? (
           <input
             type="number"
@@ -276,14 +328,14 @@ export function TaskRow({
               }
             }}
             aria-label={`Set value for ${task.title}`}
-            className="min-h-[44px] w-[72px] rounded-full border border-[var(--accent-task)] bg-[var(--glass-track)] px-2 text-center font-mono text-[13px] font-medium text-[var(--text-primary)] tabular-nums focus:outline-none"
+            className="min-h-[44px] w-[70px] rounded-full border border-[var(--accent-task)] bg-[var(--glass-track)] px-2 text-center font-mono text-[13px] font-medium text-[var(--text-primary)] tabular-nums focus:outline-none"
           />
         ) : (
           <button
             type="button"
             onClick={startInlineEdit}
             aria-label={`Edit ${task.title} progress (${currentValue} of ${target.targetValue} ${target.unit})`}
-            className="flex min-h-[44px] min-w-[44px] max-w-[clamp(76px,26vw,116px)] cursor-pointer items-center justify-center rounded-full px-1.5 font-mono text-[12px] font-medium text-[var(--text-secondary)] tabular-nums transition-all duration-100 hover:bg-[var(--glass-track)] active:scale-[0.96]"
+            className="flex min-h-[44px] min-w-[44px] max-w-[clamp(72px,24vw,112px)] cursor-pointer items-center justify-center rounded-full px-1 font-mono text-[12px] font-medium text-[var(--text-secondary)] tabular-nums transition-colors duration-100 hover:bg-[var(--glass-track)]"
           >
             <span className="truncate">
               <span className="text-[var(--text-primary)]">{currentValue}</span>/
@@ -294,14 +346,33 @@ export function TaskRow({
 
         <motion.button
           type="button"
-          whileTap={tapProps.whileTap}
-          transition={tapProps.transition}
-          onClick={() => onIncrement(task, target.step)}
+          whileTap={quickTapProps.whileTap}
+          transition={quickTapProps.transition}
+          onClick={() => {
+            if (currentValue + target.step >= target.targetValue && !isCompleted) {
+              setRippleKey((k) => k + 1);
+            }
+            onIncrement(task, target.step);
+          }}
           aria-label={`Add ${target.step} ${target.unit} to ${task.title}`}
-          className="glass-pill flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2.5 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums"
+          className="glass-pill flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums"
         >
           +{target.step}
         </motion.button>
+
+        {!isCompleted && (
+          <motion.button
+            type="button"
+            whileTap={tapProps.whileTap}
+            transition={tapProps.transition}
+            onClick={() => onMoveToTomorrow(task)}
+            aria-label={`Move ${task.title} to tomorrow`}
+            title="Move to tomorrow"
+            className="flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--accent-sand)]"
+          >
+            <CalendarArrowUp className="h-4 w-4" strokeWidth={1.75} />
+          </motion.button>
+        )}
 
         <motion.button
           type="button"

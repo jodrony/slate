@@ -1,37 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSlateMotion } from '../../utils/motionPresets';
 
 interface AnimatedNumberProps {
   value: number;
   suffix?: string;
   durationMs?: number;
+  resetTrigger?: string | number;
 }
 
 export function AnimatedNumber({
   value,
   suffix = '',
-  durationMs = 200,
+  durationMs = 240,
+  resetTrigger,
 }: AnimatedNumberProps) {
+  const { isOff, isReduced } = useSlateMotion();
   const [displayValue, setDisplayValue] = useState(value);
   const currentRef = useRef(value);
-
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prevResetRef = useRef<string | number | undefined>(resetTrigger);
 
   useEffect(() => {
-    const startValue = currentRef.current;
-    if (prefersReducedMotion) {
+    const resetChanged =
+      resetTrigger !== undefined && prevResetRef.current !== resetTrigger;
+    prevResetRef.current = resetTrigger;
+
+    if (isOff) {
       currentRef.current = value;
       return;
     }
-    if (startValue === value) return;
 
+    const startValue = resetChanged ? 0 : currentRef.current;
+    if (startValue === value && !resetChanged) return;
+
+    const effectiveDuration = isReduced ? Math.min(durationMs, 140) : durationMs;
     const startTime = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / durationMs);
+      const progress = Math.min(1, elapsed / effectiveDuration);
       const eased = 1 - Math.pow(1 - progress, 3);
       const interpolated = Math.round(
         startValue + (value - startValue) * eased
@@ -49,11 +56,11 @@ export function AnimatedNumber({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [value, durationMs, prefersReducedMotion]);
+  }, [value, durationMs, resetTrigger, isOff, isReduced]);
 
   return (
     <>
-      {prefersReducedMotion ? value : displayValue}
+      {isOff ? value : displayValue}
       {suffix}
     </>
   );

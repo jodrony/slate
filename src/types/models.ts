@@ -25,6 +25,7 @@ export interface HabitLog {
   habitId: string;
   date: string; // YYYY-MM-DD
   value: number; // Binary: 0|1, Weekly Quota: session count (0,1,2..), Numerical: daily total
+  note?: string;
 }
 
 export interface DailyTask {
@@ -47,4 +48,5 @@ export interface AppSettings {
   reminderTime: string; // "HH:mm", default "21:30"
   hapticsEnabled?: boolean;
   motionMode?: MotionMode;
+  autoSortCompleted?: boolean;
 }

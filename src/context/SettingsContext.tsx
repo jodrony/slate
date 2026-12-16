@@ -55,6 +55,8 @@ function normalizeSettings(
     hapticsEnabled:
       typeof raw.hapticsEnabled === 'boolean' ? raw.hapticsEnabled : true,
     motionMode,
+    autoSortCompleted:
+      typeof raw.autoSortCompleted === 'boolean' ? raw.autoSortCompleted : true,
   };
 }
 
@@ -86,7 +88,8 @@ function areSettingsEqual(a: AppSettings, b: AppSettings): boolean {
     a.reminderEnabled === b.reminderEnabled &&
     a.reminderTime === b.reminderTime &&
     (a.hapticsEnabled ?? true) === (b.hapticsEnabled ?? true) &&
-    (a.motionMode ?? 'fluid') === (b.motionMode ?? 'fluid')
+    (a.motionMode ?? 'fluid') === (b.motionMode ?? 'fluid') &&
+    (a.autoSortCompleted ?? true) === (b.autoSortCompleted ?? true)
   );
 }
 

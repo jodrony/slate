@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  ArrowDownUp,
   Bell,
   Download,
   Moon,
@@ -52,6 +53,7 @@ export function SettingsPage() {
     0,
     MOTION_OPTIONS.findIndex((m) => m.id === motionMode)
   );
+  const autoSortCompleted = settings.autoSortCompleted ?? true;
 
   const handleToggleHaptics = async () => {
     const nextEnabled = !hapticsEnabled;
@@ -60,6 +62,12 @@ export function SettingsPage() {
     if (nextEnabled) {
       void HapticManager.habitCheck();
     }
+  };
+
+  const handleToggleAutoSort = async () => {
+    const nextVal = !autoSortCompleted;
+    void (nextVal ? HapticManager.habitCheck() : HapticManager.uncheck());
+    await updateSettings({ autoSortCompleted: nextVal });
   };
 
   const handleToggleReminder = async () => {
@@ -291,6 +299,41 @@ export function SettingsPage() {
                     ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
                     : ''
                 } ${hapticsEnabled ? 'translate-x-[22px]' : 'translate-x-0'}`}
+              />
+            </button>
+          </div>
+
+          <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center gap-2.5">
+              <ArrowDownUp
+                className="h-4 w-4 text-[var(--accent-sand)]"
+                strokeWidth={1.75}
+              />
+              <span className="text-[15px] font-medium text-[var(--text-primary)]">
+                Auto-sort completed
+              </span>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoSortCompleted}
+              aria-label="Auto-sort completed habits and tasks to bottom"
+              onClick={() => void handleToggleAutoSort()}
+              className={`relative flex h-[32px] w-[54px] cursor-pointer items-center rounded-full p-1 ${
+                transitionsReady ? 'transition-colors duration-200' : ''
+              } ${
+                autoSortCompleted
+                  ? 'bg-[var(--accent-habit)]'
+                  : 'bg-[var(--glass-track)]'
+              }`}
+            >
+              <span
+                className={`h-6 w-6 rounded-full bg-white shadow-sm ${
+                  transitionsReady
+                    ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : ''
+                } ${autoSortCompleted ? 'translate-x-[22px]' : 'translate-x-0'}`}
               />
             </button>
           </div>
