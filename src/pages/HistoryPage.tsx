@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Flame,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   MonthlyHeatmap,
   type FilteredHabitDayCell,
@@ -29,6 +30,7 @@ import {
 } from '../engine/schedules';
 import { HapticManager } from '../services/haptics';
 import type { DailyTask, Habit, HabitLog } from '../types/models';
+import { useSlateMotion } from '../utils/motionPresets';
 
 interface HistoryPageProps {
   onOpenDateOnToday: (date: string) => void;
@@ -51,6 +53,7 @@ function formatFullDate(dateStr: string): string {
 }
 
 export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
+  const { cardRevealTransition, tapProps, isOff } = useSlateMotion();
   const today = getTodayDateString();
   const todayDate = parseLocalDate(today);
   const currentYear = todayDate.getFullYear();
@@ -221,38 +224,44 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
 
         <div className="flex shrink-0 items-center gap-2">
           {!isCurrentMonth && (
-            <button
+            <motion.button
               type="button"
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
               onClick={() => {
                 void HapticManager.navTick();
                 setSlideAnim('animate-slide-right');
                 setViewMonth({ year: currentYear, month: currentMonth });
                 setSelectedDate(today);
               }}
-              className="glass-lens min-h-[44px] cursor-pointer rounded-full px-3.5 text-[12px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
+              className="glass-lens min-h-[44px] cursor-pointer rounded-full px-3.5 text-[12px] font-medium text-[var(--accent-habit)]"
             >
               This Month
-            </button>
+            </motion.button>
           )}
 
-          <button
+          <motion.button
             type="button"
+            whileTap={tapProps.whileTap}
+            transition={tapProps.transition}
             onClick={() => shiftMonth(-1)}
             aria-label="Previous month"
-            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)]"
           >
             <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
             disabled={isCurrentMonth}
+            whileTap={!isCurrentMonth ? tapProps.whileTap : undefined}
+            transition={tapProps.transition}
             onClick={() => shiftMonth(1)}
             aria-label="Next month"
-            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
+            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
-          </button>
+          </motion.button>
         </div>
       </header>
 
@@ -276,25 +285,36 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
         {/* Selected Day Snapshot */}
         <section
           aria-label="Selected day snapshot"
-          className="glass-surface space-y-3 rounded-[26px] p-4"
+          className="glass-surface overflow-hidden rounded-[26px] p-4"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
-              {formatFullDate(activeSnapshotDate)}
-            </h2>
-
-            <button
-              type="button"
-              onClick={() => {
-                void HapticManager.navTick();
-                onOpenDateOnToday(activeSnapshotDate);
-              }}
-              className="glass-pill inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeSnapshotDate}
+              initial={isOff ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={isOff ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={cardRevealTransition}
+              className="space-y-3"
             >
-              <span>Open</span>
-              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
-          </div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                  {formatFullDate(activeSnapshotDate)}
+                </h2>
+
+                <motion.button
+                  type="button"
+                  whileTap={tapProps.whileTap}
+                  transition={tapProps.transition}
+                  onClick={() => {
+                    void HapticManager.navTick();
+                    onOpenDateOnToday(activeSnapshotDate);
+                  }}
+                  className="glass-pill inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)]"
+                >
+                  <span>Open</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
+                </motion.button>
+              </div>
 
           <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums">
             <span className="rounded-full bg-[var(--accent-habit-muted)] px-2.5 py-0.5 text-[var(--accent-habit)]">
@@ -412,6 +432,8 @@ export function HistoryPage({ onOpenDateOnToday }: HistoryPageProps) {
               })}
             </div>
           )}
+            </motion.div>
+          </AnimatePresence>
         </section>
       </div>
 

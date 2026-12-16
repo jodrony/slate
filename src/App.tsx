@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { MotionConfig } from 'motion/react';
 import { AppShell, type NavTab } from './components/layout/AppShell';
 import {
   ONBOARDING_STORAGE_KEY,
   WelcomeSheet,
 } from './components/layout/WelcomeSheet';
 import { SettingsProvider } from './context/SettingsContext';
+import { useSettingsContext } from './context/settingsStore';
 import { db } from './db/database';
 import { getTodayDateString } from './engine/dates';
 import { HistoryPage } from './pages/HistoryPage';
@@ -13,11 +15,9 @@ import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
 import { WeekPage } from './pages/WeekPage';
 
-const TAB_ORDER: NavTab[] = ['today', 'week', 'history', 'settings'];
-
 function AppContent() {
+  const { settings } = useSettingsContext();
   const [activeTab, setActiveTab] = useState<NavTab>('today');
-  const [tabAnimClass, setTabAnimClass] = useState('');
   const [selectedDate, setSelectedDate] = useState(() => getTodayDateString());
   const [weekSignal, setWeekSignal] = useState<'habits' | 'tasks'>('habits');
   const [onboardingCompleted, setOnboardingCompleted] = useState(
@@ -30,54 +30,54 @@ function AppContent() {
 
   const showWelcome = habitsCount === 0 && !onboardingCompleted;
 
-  const navigateToTab = (nextTab: NavTab) => {
-    if (nextTab === activeTab) return;
-    const prevIdx = TAB_ORDER.indexOf(activeTab);
-    const nextIdx = TAB_ORDER.indexOf(nextTab);
-    setTabAnimClass(nextIdx > prevIdx ? 'animate-slide-right' : 'animate-slide-left');
-    setActiveTab(nextTab);
-  };
-
   const handleOpenWeek = (signal: 'habits' | 'tasks') => {
     setWeekSignal(signal);
-    navigateToTab('week');
+    setActiveTab('week');
   };
 
   const handleOpenDateOnToday = (date: string) => {
     setSelectedDate(date);
-    navigateToTab('today');
+    setActiveTab('today');
   };
 
-  return (
-    <AppShell
-      activeTab={activeTab}
-      tabAnimClass={tabAnimClass}
-      onSelectTab={navigateToTab}
-    >
-      {activeTab === 'today' && (
+  const tabs = useMemo(
+    () => ({
+      today: (
         <TodayPage
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           onOpenWeek={handleOpenWeek}
         />
-      )}
-      {activeTab === 'week' && (
+      ),
+      week: (
         <WeekPage
           signal={weekSignal}
           onSignalChange={setWeekSignal}
           onOpenDateOnToday={handleOpenDateOnToday}
         />
-      )}
-      {activeTab === 'history' && (
-        <HistoryPage onOpenDateOnToday={handleOpenDateOnToday} />
-      )}
-      {activeTab === 'settings' && <SettingsPage />}
+      ),
+      history: <HistoryPage onOpenDateOnToday={handleOpenDateOnToday} />,
+      settings: <SettingsPage />,
+    }),
+    [selectedDate, weekSignal]
+  );
 
-      <WelcomeSheet
-        isOpen={showWelcome}
-        onComplete={() => setOnboardingCompleted(true)}
+  const motionMode = settings.motionMode ?? 'fluid';
+
+  return (
+    <MotionConfig reducedMotion={motionMode === 'off' ? 'always' : 'user'}>
+      <AppShell
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        tabs={tabs}
+        overlay={
+          <WelcomeSheet
+            isOpen={showWelcome}
+            onComplete={() => setOnboardingCompleted(true)}
+          />
+        }
       />
-    </AppShell>
+    </MotionConfig>
   );
 }
 

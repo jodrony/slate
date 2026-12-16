@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { DailyProgressHeader } from '../components/charts/DailyProgressHeader';
 import { HabitFormSheet } from '../components/habits/HabitFormSheet';
 import { HabitRow } from '../components/habits/HabitRow';
@@ -15,6 +17,7 @@ import { addDays, getTodayDateString } from '../engine/dates';
 import { useTodayData } from '../hooks/useTodayData';
 import { HapticManager } from '../services/haptics';
 import type { DailyTask, Habit } from '../types/models';
+import { useSlateMotion } from '../utils/motionPresets';
 
 interface HabitSheetState {
   open: boolean;
@@ -33,6 +36,7 @@ export function TodayPage({
   onSelectDate,
   onOpenWeek,
 }: TodayPageProps) {
+  const { cardRevealTransition, tapProps, isOff } = useSlateMotion();
   const today = getTodayDateString();
   const [activeSegment, setActiveSegment] = useState<TodaySegment>('habits');
   const [segmentAnimClass, setSegmentAnimClass] = useState('');
@@ -379,25 +383,44 @@ export function TodayPage({
         </div>
       </div>
 
-      {/* Floating Frosted Undo Toast above Bottom Dock */}
-      {deletedToastTask && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="glass-lens animate-slide-right fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-45 flex w-[calc(100%-2rem)] max-w-[398px] -translate-x-1/2 items-center justify-between gap-3 rounded-full px-4 py-2"
-        >
-          <span className="truncate text-[13px] font-medium text-[var(--text-primary)]">
-            Task deleted
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleUndoDelete()}
-            className="min-h-[36px] shrink-0 cursor-pointer rounded-full bg-[var(--accent-task-muted)] px-3.5 text-[13px] font-semibold text-[var(--accent-task)] transition-transform duration-100 active:scale-[0.96]"
-          >
-            Undo
-          </button>
-        </div>
-      )}
+      {/* Floating Frosted Undo Toast above Bottom Dock (portaled so parent tab transform never shifts fixed position) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {deletedToastTask && (
+              <motion.div
+                key="undo-toast"
+                role="status"
+                aria-live="polite"
+                initial={isOff ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={isOff ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                transition={cardRevealTransition}
+                className="fixed inset-x-0 z-45 mx-auto flex w-[calc(100%-24px)] max-w-[398px] justify-center"
+                style={{
+                  bottom: 'calc(6rem + env(safe-area-inset-bottom))',
+                  transform: 'translate3d(0, 0, 0)',
+                }}
+              >
+                <div className="glass-lens flex w-full items-center justify-between gap-3 rounded-full px-4 py-2">
+                  <span className="truncate text-[13px] font-medium text-[var(--text-primary)]">
+                    Task deleted
+                  </span>
+                  <motion.button
+                    type="button"
+                    whileTap={tapProps.whileTap}
+                    transition={tapProps.transition}
+                    onClick={() => void handleUndoDelete()}
+                    className="min-h-[36px] shrink-0 cursor-pointer rounded-full bg-[var(--accent-task-muted)] px-3.5 text-[13px] font-semibold text-[var(--accent-task)]"
+                  >
+                    Undo
+                  </motion.button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
 
       <HabitFormSheet
         key={sheetState.formKey}

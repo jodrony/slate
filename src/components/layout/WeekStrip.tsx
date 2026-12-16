@@ -1,8 +1,10 @@
 import { Plus } from 'lucide-react';
+import { motion } from 'motion/react';
 import { parseLocalDate } from '../../engine/dates';
 import { useTimeOfDay } from '../../hooks/useTimeOfDay';
 import type { WeekStripDaySummary } from '../../hooks/useTodayData';
 import { HapticManager } from '../../services/haptics';
+import { useSlateMotion } from '../../utils/motionPresets';
 
 interface WeekStripProps {
   selectedDate: string;
@@ -58,6 +60,7 @@ export function WeekStrip({
   addButtonLabel = 'Add new habit',
 }: WeekStripProps) {
   const { greeting } = useTimeOfDay();
+  const { tapProps } = useSlateMotion();
   const isTodaySelected = selectedDate === today;
   const { title, subtitle } = getHeaderLabels(selectedDate, today, greeting);
 
@@ -75,28 +78,32 @@ export function WeekStrip({
 
         <div className="flex shrink-0 items-center gap-2">
           {!isTodaySelected && (
-            <button
+            <motion.button
               type="button"
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
               onClick={() => {
                 void HapticManager.navTick();
                 onJumpToday();
               }}
-              className="glass-lens min-h-[44px] min-w-[44px] cursor-pointer rounded-full px-3.5 text-[13px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
+              className="glass-lens min-h-[44px] min-w-[44px] cursor-pointer rounded-full px-3.5 text-[13px] font-medium text-[var(--accent-habit)]"
             >
               Today
-            </button>
+            </motion.button>
           )}
 
-          <button
+          <motion.button
             type="button"
+            whileTap={tapProps.whileTap}
+            transition={tapProps.transition}
             onClick={() => {
               onOpenNewHabit();
             }}
             aria-label={addButtonLabel}
-            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)]"
           >
             <Plus className="h-5 w-5" strokeWidth={1.9} />
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -116,19 +123,21 @@ export function WeekStrip({
             const hasScheduled = day.habitConsistency.hasScheduledHabits;
 
             return (
-              <button
+              <motion.button
                 key={day.date}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
                 aria-label={`${day.date}${isToday ? ' (Today)' : ''}`}
+                whileTap={tapProps.whileTap}
+                transition={tapProps.transition}
                 onClick={() => {
                   if (day.date !== selectedDate) {
                     void HapticManager.navTick();
                   }
                   onSelectDate(day.date);
                 }}
-                className={`flex min-h-[52px] w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1.5 transition-all duration-150 active:scale-[0.96] ${
+                className={`flex min-h-[52px] w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1.5 transition-colors duration-150 ${
                   isSelected
                     ? 'glass-lens'
                     : 'hover:bg-[var(--glass-track)]/40'
@@ -171,7 +180,7 @@ export function WeekStrip({
                     opacity: hasScheduled && habitPct === 0 && !isToday ? 0.55 : 1,
                   }}
                 />
-              </button>
+              </motion.button>
             );
           })}
         </div>

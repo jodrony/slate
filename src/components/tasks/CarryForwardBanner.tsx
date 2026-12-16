@@ -6,8 +6,10 @@ import {
   History,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { HapticManager } from '../../services/haptics';
 import type { DailyTask } from '../../types/models';
+import { useSlateMotion } from '../../utils/motionPresets';
 
 interface CarryForwardBannerProps {
   candidates: DailyTask[];
@@ -21,6 +23,7 @@ export function CarryForwardBanner({
   onDrop,
 }: CarryForwardBannerProps) {
   const [expanded, setExpanded] = useState(false);
+  const { accordionTransition, tapProps } = useSlateMotion();
 
   if (candidates.length === 0) {
     return null;
@@ -68,58 +71,67 @@ export function CarryForwardBanner({
         </span>
       </button>
 
-      {/* Smooth CSS Grid Accordion */}
-      <div
-        className={`grid transition-[grid-template-rows,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-        }`}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <ul className="mt-1 divide-y divide-[var(--glass-divider)] border-t border-[var(--accent-sand-border)] px-1.5 pt-1">
-            {candidates.map((task) => (
-              <li
-                key={task.id}
-                className="flex items-center justify-between gap-2 py-2 pl-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium text-[var(--text-primary)]">
-                    {task.title}
-                  </p>
-                  {task.target && (
-                    <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                      {task.currentValue ?? 0}/{task.target.targetValue}{' '}
-                      {task.target.unit}
+      {/* Smooth Accordion */}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            key="carry-forward-list"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={accordionTransition}
+            className="overflow-hidden"
+          >
+            <ul className="mt-1 divide-y divide-[var(--glass-divider)] border-t border-[var(--accent-sand-border)] px-1.5 pt-1">
+              {candidates.map((task) => (
+                <li
+                  key={task.id}
+                  className="flex items-center justify-between gap-2 py-2 pl-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-medium text-[var(--text-primary)]">
+                      {task.title}
                     </p>
-                  )}
-                </div>
+                    {task.target && (
+                      <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                        {task.currentValue ?? 0}/{task.target.targetValue}{' '}
+                        {task.target.unit}
+                      </p>
+                    )}
+                  </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void HapticManager.reject();
-                      onDrop(task.id);
-                    }}
-                    aria-label={`Dismiss ${task.title}`}
-                    className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
-                  >
-                    <X className="h-4 w-4" strokeWidth={1.75} />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <motion.button
+                      type="button"
+                      whileTap={tapProps.whileTap}
+                      transition={tapProps.transition}
+                      onClick={() => {
+                        void HapticManager.reject();
+                        onDrop(task.id);
+                      }}
+                      aria-label={`Dismiss ${task.title}`}
+                      className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)]"
+                    >
+                      <X className="h-4 w-4" strokeWidth={1.75} />
+                    </motion.button>
 
-                  <button
-                    type="button"
-                    onClick={() => onMoveToToday(task)}
-                    className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-sand)] px-4 text-[12px] font-semibold text-[var(--accent-sand-on)] transition-transform duration-100 active:scale-[0.96]"
-                  >
-                    <span>Move</span>
-                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+                    <motion.button
+                      type="button"
+                      whileTap={tapProps.whileTap}
+                      transition={tapProps.transition}
+                      onClick={() => onMoveToToday(task)}
+                      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-sand)] px-4 text-[12px] font-semibold text-[var(--accent-sand-on)]"
+                    >
+                      <span>Move</span>
+                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                    </motion.button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

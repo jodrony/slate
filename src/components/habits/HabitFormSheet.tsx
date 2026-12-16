@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { getMondayOfWeek, getNextMonday } from '../../engine/dates';
 import { resolveScheduleForDate } from '../../engine/schedules';
 import type { HabitDraftInput } from '../../hooks/useTodayData';
 import { useRegisterModal } from '../../hooks/useViewportAndModal';
 import { HapticManager } from '../../services/haptics';
 import type { Habit, ScheduleRule } from '../../types/models';
+import { useSlateMotion } from '../../utils/motionPresets';
 import { HoldToDeleteButton } from './HoldToDeleteButton';
 
 interface HabitFormSheetProps {
@@ -62,38 +64,14 @@ export function HabitFormSheet({
   onSave,
   onArchive,
 }: HabitFormSheetProps) {
-  const [rendered, setRendered] = useState(isOpen);
-  const [visible, setVisible] = useState(false);
+  const {
+    sheetTransition,
+    backdropTransition,
+    accordionTransition,
+    tapProps,
+  } = useSlateMotion();
 
   useRegisterModal(isOpen);
-
-  useEffect(() => {
-    let rafId = 0;
-    let rafInner = 0;
-    let timerId = 0;
-
-    if (isOpen) {
-      rafId = requestAnimationFrame(() => {
-        setRendered(true);
-        rafInner = requestAnimationFrame(() => {
-          setVisible(true);
-        });
-      });
-    } else {
-      rafId = requestAnimationFrame(() => {
-        setVisible(false);
-        timerId = window.setTimeout(() => {
-          setRendered(false);
-        }, 195);
-      });
-    }
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      cancelAnimationFrame(rafInner);
-      if (timerId) window.clearTimeout(timerId);
-    };
-  }, [isOpen]);
 
   const isEditing = habit !== null;
   const initialRule = getInitialRule(habit, selectedDate);
@@ -215,30 +193,34 @@ export function HabitFormSheet({
     }
   };
 
-  if (typeof document === 'undefined' || !rendered) {
+  if (typeof document === 'undefined') {
     return null;
   }
 
   return createPortal(
-    <div
-      className={`fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm ${
-        visible
-          ? 'opacity-100 transition-opacity duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
-          : 'pointer-events-none opacity-0 transition-opacity duration-[190ms] ease-[cubic-bezier(0.4,0,1,1)]'
-      }`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={isEditing ? 'Edit habit' : 'New habit'}
-      onClick={onClose}
-    >
-      <div
-        className={`glass-sheet flex max-h-[85dvh] w-full flex-col rounded-t-[32px] md:max-w-[430px] ${
-          visible
-            ? 'translate-y-0 transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
-            : 'translate-y-full transition-transform duration-[190ms] ease-[cubic-bezier(0.4,0,1,1)]'
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="habit-form-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={backdropTransition}
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isEditing ? 'Edit habit' : 'New habit'}
+          onClick={onClose}
+        >
+          <motion.div
+            key="habit-form-sheet"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={sheetTransition}
+            className="glass-sheet flex max-h-[85dvh] w-full flex-col rounded-t-[32px] md:max-w-[430px]"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* Sticky Grab Handle & Header */}
         <div className="shrink-0 px-5 pt-3 pb-3">
           <div
@@ -250,17 +232,19 @@ export function HabitFormSheet({
             <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               {isEditing ? 'Edit Habit' : 'New Habit'}
             </h2>
-            <button
+            <motion.button
               type="button"
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
               onClick={() => {
                 void HapticManager.navTick();
                 onClose();
               }}
               aria-label="Close habit form"
-              className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform duration-100 active:scale-[0.96]"
+              className="glass-pill flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)]"
             >
               <X className="h-5 w-5" strokeWidth={1.75} />
-            </button>
+            </motion.button>
           </div>
         </div>
 
@@ -424,16 +408,18 @@ export function HabitFormSheet({
                 />
               </button>
 
-              {/* Smooth CSS Grid Accordion */}
-              <div
-                className={`grid transition-[grid-template-rows,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  customizeOpen
-                    ? 'grid-rows-[1fr] opacity-100'
-                    : 'grid-rows-[0fr] opacity-0'
-                }`}
-              >
-                <div className="min-h-0 overflow-hidden">
-                  <div className="glass-surface mt-2 space-y-4 rounded-[24px] p-4">
+              {/* Smooth Accordion */}
+              <AnimatePresence initial={false}>
+                {customizeOpen && (
+                  <motion.div
+                    key="customize-accordion"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={accordionTransition}
+                    className="overflow-hidden"
+                  >
+                    <div className="glass-surface mt-2 space-y-4 rounded-[24px] p-4">
                     <div>
                       <label className="flex min-h-[44px] cursor-pointer items-center justify-between text-[13px] font-medium text-[var(--text-primary)]">
                         <span>Numerical daily target</span>
@@ -588,9 +574,10 @@ export function HabitFormSheet({
                         })}
                       </div>
                     </div>
-                  </div>
-                </div>
-              </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {isEditing && habit && (
@@ -607,21 +594,25 @@ export function HabitFormSheet({
 
           {/* Sticky Footer Submit Action */}
           <div className="shrink-0 border-t border-[var(--glass-divider)] px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <button
+            <motion.button
               type="submit"
               disabled={!title.trim() || saving}
-              className="min-h-[50px] w-full cursor-pointer rounded-full bg-[var(--accent-habit)] px-5 text-[15px] font-semibold text-[var(--accent-habit-on)] transition-transform duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
+              className="min-h-[50px] w-full cursor-pointer rounded-full bg-[var(--accent-habit)] px-5 text-[15px] font-semibold text-[var(--accent-habit-on)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving
                 ? 'Saving...'
                 : isEditing
                   ? 'Save Changes'
                   : 'Create Habit'}
-            </button>
+            </motion.button>
           </div>
         </form>
-      </div>
-    </div>,
+      </motion.div>
+    </motion.div>
+      )}
+    </AnimatePresence>,
     document.body
   );
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { calculateNumericalProgress } from '../../engine/analytics';
 import type { DailyTask } from '../../types/models';
+import { useSlateMotion } from '../../utils/motionPresets';
 
 interface TaskRowProps {
   task: DailyTask;
@@ -38,6 +40,7 @@ export function TaskRow({
   onSetValue,
   onDelete,
 }: TaskRowProps) {
+  const { tapProps } = useSlateMotion();
   const [editingValue, setEditingValue] = useState(false);
   const [draftValue, setDraftValue] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -97,8 +100,10 @@ export function TaskRow({
       <div
         className={`flex min-h-[60px] items-center justify-between gap-2 px-3.5 py-2 transition-all duration-150 ease-out ${collapseClass}`}
       >
-        <button
+        <motion.button
           type="button"
+          whileTap={tapProps.whileTap}
+          transition={tapProps.transition}
           onClick={() => {
             if (!isCompleted) {
               setRippleKey((k) => k + 1);
@@ -106,7 +111,7 @@ export function TaskRow({
             onToggle(task);
           }}
           aria-pressed={isCompleted}
-          className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl pr-2 text-left transition-transform duration-100 active:scale-[0.96]"
+          className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl pr-2 text-left"
         >
           <span className="relative flex h-[26px] w-[26px] shrink-0 items-center justify-center">
             {rippleKey > 0 && isCompleted && (
@@ -148,16 +153,18 @@ export function TaskRow({
           >
             {task.title}
           </span>
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
+          whileTap={tapProps.whileTap}
+          transition={tapProps.transition}
           onClick={triggerAnimatedDelete}
           aria-label={`Delete task ${task.title}`}
-          className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-all duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)] active:scale-[0.96]"
+          className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)]"
         >
           <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-        </button>
+        </motion.button>
       </div>
     );
   }
@@ -184,8 +191,10 @@ export function TaskRow({
       className={`flex min-h-[62px] items-center justify-between gap-2 px-3.5 py-2.5 transition-all duration-150 ease-out ${collapseClass}`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <button
+        <motion.button
           type="button"
+          whileTap={tapProps.whileTap}
+          transition={tapProps.transition}
           onClick={() => {
             if (!isCompleted) {
               setRippleKey((k) => k + 1);
@@ -194,7 +203,7 @@ export function TaskRow({
           }}
           aria-label={`Toggle completion for ${task.title}`}
           aria-pressed={isCompleted}
-          className="-ml-2 flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform duration-100 active:scale-[0.96]"
+          className="-ml-2 flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full"
         >
           <span className="relative flex h-[26px] w-[26px] items-center justify-center">
             {rippleKey > 0 && isCompleted && (
@@ -226,7 +235,7 @@ export function TaskRow({
               {isCompleted && <AnimatedTaskCheckSvg />}
             </span>
           </span>
-        </button>
+        </motion.button>
 
         <div className="-ml-1.5 min-w-0 flex-1">
           <p
@@ -283,23 +292,27 @@ export function TaskRow({
           </button>
         )}
 
-        <button
+        <motion.button
           type="button"
+          whileTap={tapProps.whileTap}
+          transition={tapProps.transition}
           onClick={() => onIncrement(task, target.step)}
           aria-label={`Add ${target.step} ${target.unit} to ${task.title}`}
-          className="glass-pill flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2.5 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
+          className="glass-pill flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-2.5 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums"
         >
           +{target.step}
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
+          whileTap={tapProps.whileTap}
+          transition={tapProps.transition}
           onClick={triggerAnimatedDelete}
           aria-label={`Delete task ${task.title}`}
-          className="flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-all duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)] active:scale-[0.96]"
+          className="flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)]"
         >
           <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-        </button>
+        </motion.button>
       </div>
     </div>
   );

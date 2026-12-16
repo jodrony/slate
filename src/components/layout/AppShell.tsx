@@ -1,23 +1,24 @@
 import { type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CalendarCheck,
   CalendarDays,
   History,
   Settings,
 } from 'lucide-react';
-import { useSettingsContext } from '../../context/settingsStore';
-import { useFirstPaintReady } from '../../hooks/useFirstPaintReady';
+import { LayoutGroup, motion } from 'motion/react';
 import { useTimeOfDay, type TimeOfDayPeriod } from '../../hooks/useTimeOfDay';
 import { useViewportState } from '../../hooks/useViewportAndModal';
 import { HapticManager } from '../../services/haptics';
+import { useSlateMotion } from '../../utils/motionPresets';
 
 export type NavTab = 'today' | 'week' | 'history' | 'settings';
 
 interface AppShellProps {
   activeTab: NavTab;
-  tabAnimClass?: string;
   onSelectTab: (tab: NavTab) => void;
-  children: ReactNode;
+  tabs: Record<NavTab, ReactNode>;
+  overlay?: ReactNode;
 }
 
 const NAV_ITEMS: { id: NavTab; label: string; Icon: typeof CalendarCheck }[] = [
@@ -39,14 +40,20 @@ const BLOOM_WEIGHTS: Record<
 
 export function AppShell({
   activeTab,
-  tabAnimClass = '',
   onSelectTab,
-  children,
+  tabs,
+  overlay,
 }: AppShellProps) {
   const { period } = useTimeOfDay();
-  const { settings } = useSettingsContext();
   const { modalOpen, dockHidden } = useViewportState();
-  const transitionsReady = useFirstPaintReady();
+  const {
+    isFluid,
+    isOff,
+    isReduced,
+    pillTransition,
+    tabTransition,
+    tapProps,
+  } = useSlateMotion();
 
   const weights = BLOOM_WEIGHTS[period];
   const activeIndex = Math.max(
@@ -54,8 +61,99 @@ export function AppShell({
     NAV_ITEMS.findIndex((item) => item.id === activeTab)
   );
 
-  const isFluid = (settings.motionMode ?? 'fluid') === 'fluid';
   const scaleShell = modalOpen && isFluid;
+
+  const dockPortal =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <nav
+            aria-label="Primary navigation"
+            aria-hidden={dockHidden}
+            className="pointer-events-none z-40 pt-8"
+            style={{
+              position: 'fixed',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              transform: 'translate3d(0, 0, 0)',
+              paddingBottom: 'calc(12px + env(safe-area-inset-bottom))',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 mx-auto h-32 w-full md:max-w-[430px]"
+              style={{
+                background:
+                  'linear-gradient(to top, var(--bg-canvas) 0%, var(--bg-canvas) 18%, transparent 100%)',
+              }}
+            />
+
+            <motion.div
+              initial={false}
+              animate={{
+                y: dockHidden ? 24 : 0,
+                opacity: dockHidden ? 0 : 1,
+              }}
+              transition={
+                isOff
+                  ? { duration: 0 }
+                  : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
+              }
+              className={`mx-auto w-[calc(100%-24px)] max-w-[406px] ${
+                dockHidden ? 'pointer-events-none' : 'pointer-events-auto'
+              }`}
+            >
+              <LayoutGroup id="bottom-dock">
+                <div className="glass-lens relative rounded-full p-1.5">
+                  <div className="relative grid grid-cols-4 items-center">
+                    {NAV_ITEMS.map(({ id, label, Icon }) => {
+                      const isActive = activeTab === id;
+                      return (
+                        <motion.button
+                          key={id}
+                          type="button"
+                          tabIndex={dockHidden ? -1 : 0}
+                          whileTap={tapProps.whileTap}
+                          transition={tapProps.transition}
+                          onClick={() => {
+                            if (id !== activeTab) {
+                              void HapticManager.navTick();
+                            }
+                            onSelectTab(id);
+                          }}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`relative flex min-h-[46px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 ${
+                            isActive
+                              ? 'text-[var(--text-primary)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {isActive && (
+                            <motion.div
+                              layoutId="bottom-dock-active-pill"
+                              transition={pillTransition}
+                              aria-hidden="true"
+                              className="glass-lens pointer-events-none absolute inset-0 rounded-full"
+                            />
+                          )}
+                          <Icon
+                            className={`relative z-10 h-[18px] w-[18px] transition-colors ${
+                              isActive ? 'text-[var(--accent-habit)]' : ''
+                            }`}
+                            strokeWidth={isActive ? 2 : 1.75}
+                          />
+                          <span className="relative z-10 truncate">{label}</span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </LayoutGroup>
+            </motion.div>
+          </nav>,
+          document.body
+        )
+      : null;
 
   return (
     <div className="min-h-[100dvh] w-full bg-[var(--bg-frame)] text-[var(--text-primary)]">
@@ -103,86 +201,42 @@ export function AppShell({
           />
         </div>
 
-        <main className="relative z-10 flex-1 pt-[max(12px,env(safe-area-inset-top))] pb-32 pb-[calc(8rem+env(safe-area-inset-bottom))]">
-          <div key={activeTab} className={tabAnimClass}>
-            {children}
-          </div>
-        </main>
-      </div>
-
-      {/* Floating Clear Refractive Liquid Glass Bottom Tab Dock */}
-      <nav
-        aria-label="Primary navigation"
-        aria-hidden={dockHidden}
-        className={`fixed bottom-0 left-1/2 z-40 w-[calc(100%-24px)] max-w-[406px] -translate-x-1/2 pt-8 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${
-          transitionsReady ? 'transition-all duration-150 ease-out' : ''
-        } ${
-          dockHidden
-            ? 'pointer-events-none translate-y-6 opacity-0'
-            : 'pointer-events-none translate-y-0 opacity-100'
-        }`}
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 mx-auto h-32 w-full md:max-w-[430px]"
-          style={{
-            background:
-              'linear-gradient(to top, var(--bg-canvas) 0%, var(--bg-canvas) 18%, transparent 100%)',
-          }}
-        />
-
-        <div
-          className={`glass-lens relative rounded-full p-1.5 ${
-            dockHidden ? 'pointer-events-none' : 'pointer-events-auto'
-          }`}
-        >
-          {/* Gliding Liquid Glass Active Pill (no transition on first paint) */}
-          <span
-            aria-hidden="true"
-            className={`glass-lens pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/4)] rounded-full ${
-              transitionsReady
-                ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
-                : ''
-            }`}
-            style={{
-              transform: `translateX(${activeIndex * 100}%)`,
-            }}
-          />
-
-          <div className="relative z-10 grid grid-cols-4 items-center">
-            {NAV_ITEMS.map(({ id, label, Icon }) => {
+        <main className="relative z-10 flex-1 overflow-x-clip pt-[max(12px,env(safe-area-inset-top))] pb-32 pb-[calc(8rem+env(safe-area-inset-bottom))]">
+          <div className="relative">
+            {NAV_ITEMS.map(({ id }, idx) => {
               const isActive = activeTab === id;
+              const offset = isActive ? 0 : idx < activeIndex ? -24 : 24;
+
               return (
-                <button
+                <motion.div
                   key={id}
-                  type="button"
-                  tabIndex={dockHidden ? -1 : 0}
-                  onClick={() => {
-                    if (id !== activeTab) {
-                      void HapticManager.navTick();
-                    }
-                    onSelectTab(id);
+                  initial={false}
+                  aria-hidden={!isActive}
+                  animate={{
+                    x: isReduced || isOff ? 0 : offset,
+                    opacity: isActive ? 1 : 0,
                   }}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`flex min-h-[46px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 active:scale-[0.96] ${
-                    isActive
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-                  }`}
+                  transition={tabTransition}
+                  style={{
+                    position: isActive ? 'relative' : 'absolute',
+                    top: isActive ? undefined : 0,
+                    left: isActive ? undefined : 0,
+                    right: isActive ? undefined : 0,
+                    pointerEvents: isActive ? 'auto' : 'none',
+                    visibility: isActive ? 'visible' : 'hidden',
+                  }}
                 >
-                  <Icon
-                    className={`h-[18px] w-[18px] transition-colors ${
-                      isActive ? 'text-[var(--accent-habit)]' : ''
-                    }`}
-                    strokeWidth={isActive ? 2 : 1.75}
-                  />
-                  <span className="truncate">{label}</span>
-                </button>
+                  {tabs[id]}
+                </motion.div>
               );
             })}
           </div>
-        </div>
-      </nav>
+        </main>
+
+        {overlay}
+      </div>
+
+      {dockPortal}
     </div>
   );
 }

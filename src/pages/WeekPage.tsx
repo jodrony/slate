@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { motion } from 'motion/react';
 import { AnimatedNumber } from '../components/charts/AnimatedNumber';
 import { ProgressRing } from '../components/charts/ProgressRing';
 import { WeeklyBarChart } from '../components/charts/WeeklyBarChart';
@@ -18,6 +19,7 @@ import {
 } from '../engine/dates';
 import { HapticManager } from '../services/haptics';
 import type { DailyTask, Habit, HabitLog } from '../types/models';
+import { useSlateMotion } from '../utils/motionPresets';
 
 interface WeekPageProps {
   signal: 'habits' | 'tasks';
@@ -46,6 +48,7 @@ export function WeekPage({
   onSignalChange,
   onOpenDateOnToday,
 }: WeekPageProps) {
+  const { tapProps } = useSlateMotion();
   const today = getTodayDateString();
   const currentWeekMonday = getMondayOfWeek(today);
   const [weekMonday, setWeekMonday] = useState(currentWeekMonday);
@@ -93,8 +96,10 @@ export function WeekPage({
 
         <div className="flex shrink-0 items-center gap-2">
           {!isCurrentWeek && (
-            <button
+            <motion.button
               type="button"
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
               onClick={() => {
                 void HapticManager.navTick();
                 setSlideAnim(
@@ -104,29 +109,33 @@ export function WeekPage({
                 );
                 setWeekMonday(currentWeekMonday);
               }}
-              className="glass-lens min-h-[44px] cursor-pointer rounded-full px-3.5 text-[12px] font-medium text-[var(--accent-habit)] transition-transform duration-100 active:scale-[0.96]"
+              className="glass-lens min-h-[44px] cursor-pointer rounded-full px-3.5 text-[12px] font-medium text-[var(--accent-habit)]"
             >
               This Week
-            </button>
+            </motion.button>
           )}
 
-          <button
+          <motion.button
             type="button"
+            whileTap={tapProps.whileTap}
+            transition={tapProps.transition}
             onClick={() => stepWeek(-7)}
             aria-label="Previous week"
-            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)]"
           >
             <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={tapProps.whileTap}
+            transition={tapProps.transition}
             onClick={() => stepWeek(7)}
             aria-label="Next week"
-            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+            className="glass-lens flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)]"
           >
             <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
-          </button>
+          </motion.button>
         </div>
       </header>
 

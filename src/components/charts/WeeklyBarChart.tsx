@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
+import { LayoutGroup, motion } from 'motion/react';
 import type {
   DailyHabitConsistency,
   DailyTaskExecution,
 } from '../../engine/analytics';
 import { parseLocalDate } from '../../engine/dates';
-import { useFirstPaintReady } from '../../hooks/useFirstPaintReady';
 import { HapticManager } from '../../services/haptics';
+import { useSlateMotion } from '../../utils/motionPresets';
 
 interface WeeklyBarChartProps {
   weekDates: string[];
@@ -37,7 +38,7 @@ export function WeeklyBarChart({
   onSignalChange,
   onOpenDate,
 }: WeeklyBarChartProps) {
-  const transitionsReady = useFirstPaintReady();
+  const { pillTransition, tapProps } = useSlateMotion();
   const defaultSelected = weekDates.includes(today) ? today : weekDates[0];
   const [selectedDay, setSelectedDay] = useState<string>(defaultSelected);
 
@@ -76,52 +77,66 @@ export function WeeklyBarChart({
           Daily Rhythm
         </h2>
 
-        <div
-          role="tablist"
-          aria-label="Chart signal"
-          className="glass-surface relative grid grid-cols-2 rounded-full p-0.5"
-        >
-          <span
-            aria-hidden="true"
-            className={`glass-pill pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full ${
-              transitionsReady
-                ? 'transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
-                : ''
-            } ${signal === 'tasks' ? 'translate-x-full' : 'translate-x-0'}`}
-          />
-          <button
-            type="button"
-            role="tab"
-            aria-selected={signal === 'habits'}
-            onClick={() => {
-              if (signal !== 'habits') void HapticManager.navTick();
-              onSignalChange('habits');
-            }}
-            className={`relative z-10 min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
-              signal === 'habits'
-                ? 'text-[var(--accent-habit)]'
-                : 'text-[var(--text-muted)]'
-            }`}
+        <LayoutGroup id="week-signal-toggle">
+          <div
+            role="tablist"
+            aria-label="Chart signal"
+            className="glass-surface relative grid grid-cols-2 rounded-full p-0.5"
           >
-            Habits
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={signal === 'tasks'}
-            onClick={() => {
-              if (signal !== 'tasks') void HapticManager.navTick();
-              onSignalChange('tasks');
-            }}
-            className={`relative z-10 min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
-              signal === 'tasks'
-                ? 'text-[var(--accent-task)]'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            Tasks
-          </button>
-        </div>
+            <motion.button
+              type="button"
+              role="tab"
+              aria-selected={signal === 'habits'}
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
+              onClick={() => {
+                if (signal !== 'habits') void HapticManager.navTick();
+                onSignalChange('habits');
+              }}
+              className={`relative min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
+                signal === 'habits'
+                  ? 'text-[var(--accent-habit)]'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {signal === 'habits' && (
+                <motion.div
+                  layoutId="week-signal-active-pill"
+                  transition={pillTransition}
+                  aria-hidden="true"
+                  className="glass-pill pointer-events-none absolute inset-0 rounded-full"
+                />
+              )}
+              <span className="relative z-10">Habits</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              role="tab"
+              aria-selected={signal === 'tasks'}
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
+              onClick={() => {
+                if (signal !== 'tasks') void HapticManager.navTick();
+                onSignalChange('tasks');
+              }}
+              className={`relative min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
+                signal === 'tasks'
+                  ? 'text-[var(--accent-task)]'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {signal === 'tasks' && (
+                <motion.div
+                  layoutId="week-signal-active-pill"
+                  transition={pillTransition}
+                  aria-hidden="true"
+                  className="glass-pill pointer-events-none absolute inset-0 rounded-full"
+                />
+              )}
+              <span className="relative z-10">Tasks</span>
+            </motion.button>
+          </div>
+        </LayoutGroup>
       </div>
 
       <div className="mt-4 grid grid-cols-7 gap-1">
@@ -136,16 +151,18 @@ export function WeeklyBarChart({
           const isToday = date === today;
 
           return (
-            <button
+            <motion.button
               key={date}
               type="button"
+              whileTap={tapProps.whileTap}
+              transition={tapProps.transition}
               onClick={() => {
                 if (date !== activeDay) void HapticManager.navTick();
                 setSelectedDay(date);
               }}
               aria-pressed={isSelected}
               aria-label={`${formatTightDay(date)} ${hasData ? `${pct}%` : 'no data'}`}
-              className={`flex min-h-[144px] w-full min-w-0 cursor-pointer flex-col items-center justify-between rounded-2xl px-0.5 py-2 transition-all duration-150 active:scale-[0.96] ${
+              className={`flex min-h-[144px] w-full min-w-0 cursor-pointer flex-col items-center justify-between rounded-2xl px-0.5 py-2 transition-colors duration-150 ${
                 isSelected ? 'glass-pill' : 'hover:bg-[var(--glass-track)]/40'
               }`}
             >
@@ -174,7 +191,7 @@ export function WeeklyBarChart({
               >
                 {WEEKDAY_LETTERS[idx]}
               </span>
-            </button>
+            </motion.button>
           );
         })}
       </div>
@@ -184,17 +201,19 @@ export function WeeklyBarChart({
           {selectedLabel}
         </p>
 
-        <button
+        <motion.button
           type="button"
+          whileTap={tapProps.whileTap}
+          transition={tapProps.transition}
           onClick={() => {
             void HapticManager.navTick();
             onOpenDate(activeDay);
           }}
-          className="glass-pill inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+          className="glass-pill inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)]"
         >
           <span>Open</span>
           <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
+        </motion.button>
       </div>
     </section>
   );
