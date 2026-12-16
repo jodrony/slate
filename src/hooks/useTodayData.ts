@@ -1,0 +1,398 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/database';
+import {
+  calculateDailyHabitConsistency,
+  calculateDailyTaskExecution,
+  calculateWeeklyQuotaProgress,
+  getHabitDayProgress,
+  type WeeklyQuotaProgress,
+} from '../engine/analytics';
+import { carryTaskForward, getCarryForwardCandidates } from '../engine/carryForward';
+import { getWeekDates, getYesterday } from '../engine/dates';
+import {
+  isHabitActiveOnDate,
+  isHabitScheduledOnDate,
+  resolveScheduleForDate,
+  upsertScheduleRule,
+} from '../engine/schedules';
+import {
+  triggerLightImpact,
+  triggerSuccessHaptic,
+} from '../services/haptics';
+import type {
+  DailyTask,
+  Habit,
+  NumericalTarget,
+  ScheduleRule,
+} from '../types/models';
+
+export interface DailyHabitItem {
+  habit: Habit;
+  value: number;
+  ratio: number;
+  percentage: number;
+  isComplete: boolean;
+}
+
+export interface WeeklyQuotaItem {
+  habit: Habit;
+  todayValue: number;
+  progress: WeeklyQuotaProgress;
+}
+
+export interface WeekStripDaySummary {
+  date: string;
+  habitConsistency: ReturnType<typeof calculateDailyHabitConsistency>;
+  taskExecution: ReturnType<typeof calculateDailyTaskExecution>;
+}
+
+export interface HabitDraftInput {
+  title: string;
+  scheduleRule: ScheduleRule;
+  target?: NumericalTarget;
+  icon?: string;
+  color?: string;
+}
+
+export function useTodayData(selectedDate: string, today: string) {
+  const [dismissedCarryIds, setDismissedCarryIds] = useState<string[]>([]);
+
+  const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
+  const yesterday = useMemo(() => getYesterday(today), [today]);
+
+  const relevantTaskDates = useMemo(
+    () => Array.from(new Set([...weekDates, yesterday])),
+    [weekDates, yesterday]
+  );
+
+  const habits = useLiveQuery(() => db.habits.toArray(), [], [] as Habit[]);
+  const weekLogs = useLiveQuery(
+    () => db.habitLogs.where('date').anyOf(weekDates).toArray(),
+    [weekDates],
+    []
+  );
+  const relevantTasks = useLiveQuery(
+    () => db.tasks.where('date').anyOf(relevantTaskDates).toArray(),
+    [relevantTaskDates],
+    [] as DailyTask[]
+  );
+
+  const selectedLogMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const log of weekLogs) {
+      if (log.date === selectedDate) {
+        map.set(log.habitId, log.value);
+      }
+    }
+    return map;
+  }, [weekLogs, selectedDate]);
+
+  const dailyHabits = useMemo<DailyHabitItem[]>(() => {
+    return habits
+      .filter((habit) => isHabitScheduledOnDate(habit, selectedDate))
+      .map((habit) => {
+        const value = selectedLogMap.get(habit.id) ?? 0;
+        const progress = getHabitDayProgress(habit, value);
+        return {
+          habit,
+          value,
+          ratio: progress.ratio,
+          percentage: progress.percentage,
+          isComplete: progress.isComplete,
+        };
+      });
+  }, [habits, selectedDate, selectedLogMap]);
+
+  const weeklyQuotaHabits = useMemo<WeeklyQuotaItem[]>(() => {
+    const items: WeeklyQuotaItem[] = [];
+    for (const habit of habits) {
+      if (!isHabitActiveOnDate(habit, selectedDate)) continue;
+      const activeRule = resolveScheduleForDate(habit, selectedDate);
+      if (!activeRule || activeRule.type !== 'weekly_quota') continue;
+      const progress = calculateWeeklyQuotaProgress(habit, weekLogs, selectedDate);
+      if (!progress) continue;
+      items.push({
+        habit,
+        todayValue: selectedLogMap.get(habit.id) ?? 0,
+        progress,
+      });
+    }
+    return items;
+  }, [habits, weekLogs, selectedDate, selectedLogMap]);
+
+  const dayTasks = useMemo(() => {
+    return relevantTasks
+      .filter((task) => task.date === selectedDate)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  }, [relevantTasks, selectedDate]);
+
+  const habitConsistency = useMemo(
+    () => calculateDailyHabitConsistency(habits, weekLogs, selectedDate),
+    [habits, weekLogs, selectedDate]
+  );
+
+  const taskExecution = useMemo(
+    () => calculateDailyTaskExecution(relevantTasks, selectedDate),
+    [relevantTasks, selectedDate]
+  );
+
+  const weekStripDays = useMemo<WeekStripDaySummary[]>(() => {
+    return weekDates.map((date) => ({
+      date,
+      habitConsistency: calculateDailyHabitConsistency(habits, weekLogs, date),
+      taskExecution: calculateDailyTaskExecution(relevantTasks, date),
+    }));
+  }, [weekDates, habits, weekLogs, relevantTasks]);
+
+  const carryForwardCandidates = useMemo(() => {
+    if (selectedDate !== today) return [];
+    const dismissedSet = new Set(dismissedCarryIds);
+    return getCarryForwardCandidates(relevantTasks, yesterday).filter(
+      (task) => !dismissedSet.has(task.id)
+    );
+  }, [selectedDate, today, yesterday, relevantTasks, dismissedCarryIds]);
+
+  const setHabitLogValue = useCallback(
+    async (habitId: string, date: string, value: number) => {
+      const clamped = Math.max(0, Number.isFinite(value) ? value : 0);
+      const logId = `${habitId}_${date}`;
+      await db.habitLogs.put({
+        id: logId,
+        habitId,
+        date,
+        value: clamped,
+      });
+
+      void triggerLightImpact();
+      const simulatedLogs = [
+        ...weekLogs.filter((l) => l.id !== logId),
+        { id: logId, habitId, date, value: clamped },
+      ];
+      const nextConsistency = calculateDailyHabitConsistency(
+        habits,
+        simulatedLogs,
+        date
+      );
+      if (
+        nextConsistency.hasScheduledHabits &&
+        nextConsistency.percentage === 100 &&
+        habitConsistency.percentage < 100
+      ) {
+        void triggerSuccessHaptic();
+      }
+    },
+    [habits, weekLogs, habitConsistency.percentage]
+  );
+
+  const toggleBinaryHabit = useCallback(
+    async (habitId: string, date: string, currentValue: number) => {
+      const nextValue = currentValue >= 1 ? 0 : 1;
+      await setHabitLogValue(habitId, date, nextValue);
+    },
+    [setHabitLogValue]
+  );
+
+  const incrementHabitLog = useCallback(
+    async (habitId: string, date: string, delta: number, currentValue: number) => {
+      const next = Math.max(0, Math.round((currentValue + delta) * 1000) / 1000);
+      await setHabitLogValue(habitId, date, next);
+    },
+    [setHabitLogValue]
+  );
+
+  const createHabit = useCallback(
+    async (input: HabitDraftInput, createdAt: string) => {
+      const id = crypto.randomUUID();
+      const newHabit: Habit = {
+        id,
+        title: input.title.trim(),
+        schedules: [input.scheduleRule],
+        createdAt,
+        ...(input.target ? { target: input.target } : {}),
+        ...(input.icon ? { icon: input.icon } : {}),
+        ...(input.color ? { color: input.color } : {}),
+      };
+      await db.habits.put(newHabit);
+      return newHabit;
+    },
+    []
+  );
+
+  const updateHabit = useCallback(
+    async (
+      existing: Habit,
+      input: HabitDraftInput,
+      scheduleChanged: boolean
+    ) => {
+      const nextSchedules = scheduleChanged
+        ? upsertScheduleRule(existing.schedules, input.scheduleRule)
+        : existing.schedules;
+
+      const updated: Habit = {
+        id: existing.id,
+        title: input.title.trim(),
+        schedules: nextSchedules,
+        createdAt: existing.createdAt,
+        ...(existing.archivedAt ? { archivedAt: existing.archivedAt } : {}),
+        ...(input.target ? { target: input.target } : {}),
+        ...(input.icon ? { icon: input.icon } : {}),
+        ...(input.color ? { color: input.color } : {}),
+      };
+      await db.habits.put(updated);
+      return updated;
+    },
+    []
+  );
+
+  const archiveHabit = useCallback(async (habitId: string, archiveDate: string) => {
+    await db.habits.update(habitId, { archivedAt: archiveDate });
+  }, []);
+
+  const addTask = useCallback(
+    async (title: string, date: string, target?: NumericalTarget) => {
+      const trimmed = title.trim();
+      if (!trimmed) return;
+      const id = crypto.randomUUID();
+      const task: DailyTask = {
+        id,
+        title: trimmed,
+        date,
+        status: 'pending',
+        rootTaskId: id,
+        createdAt: date,
+        ...(target ? { target, currentValue: 0 } : {}),
+      };
+      await db.tasks.put(task);
+    },
+    []
+  );
+
+  const toggleTask = useCallback(
+    async (task: DailyTask) => {
+      if (task.status === 'carried_over') return;
+      void triggerLightImpact();
+
+      let nextStatus: DailyTask['status'];
+      let nextValue = task.currentValue;
+
+      if (task.target) {
+        const nextCompleted = task.status !== 'completed';
+        nextStatus = nextCompleted ? 'completed' : 'pending';
+        nextValue = nextCompleted ? task.target.targetValue : 0;
+        await db.tasks.update(task.id, {
+          status: nextStatus,
+          currentValue: nextValue,
+        });
+      } else {
+        nextStatus = task.status === 'completed' ? 'pending' : 'completed';
+        await db.tasks.update(task.id, {
+          status: nextStatus,
+        });
+      }
+
+      const simulatedTasks = relevantTasks.map((t) =>
+        t.id === task.id
+          ? { ...t, status: nextStatus, currentValue: nextValue }
+          : t
+      );
+      const nextExec = calculateDailyTaskExecution(simulatedTasks, task.date);
+      if (
+        nextExec.hasTasks &&
+        nextExec.percentage === 100 &&
+        taskExecution.percentage < 100
+      ) {
+        void triggerSuccessHaptic();
+      }
+    },
+    [relevantTasks, taskExecution.percentage]
+  );
+
+  const setTaskValue = useCallback(
+    async (task: DailyTask, value: number) => {
+      if (task.status === 'carried_over' || !task.target) return;
+      void triggerLightImpact();
+      const clamped = Math.max(0, Number.isFinite(value) ? value : 0);
+      const nextStatus: DailyTask['status'] =
+        clamped >= task.target.targetValue ? 'completed' : 'pending';
+      await db.tasks.update(task.id, {
+        currentValue: clamped,
+        status: nextStatus,
+      });
+
+      const simulatedTasks = relevantTasks.map((t) =>
+        t.id === task.id
+          ? { ...t, status: nextStatus, currentValue: clamped }
+          : t
+      );
+      const nextExec = calculateDailyTaskExecution(simulatedTasks, task.date);
+      if (
+        nextExec.hasTasks &&
+        nextExec.percentage === 100 &&
+        taskExecution.percentage < 100
+      ) {
+        void triggerSuccessHaptic();
+      }
+    },
+    [relevantTasks, taskExecution.percentage]
+  );
+
+  const incrementTaskValue = useCallback(
+    async (task: DailyTask, delta: number) => {
+      if (task.status === 'carried_over' || !task.target) return;
+      const current = task.currentValue ?? 0;
+      const next = Math.max(0, Math.round((current + delta) * 1000) / 1000);
+      await setTaskValue(task, next);
+    },
+    [setTaskValue]
+  );
+
+  const deleteTask = useCallback(async (taskId: string) => {
+    await db.tasks.delete(taskId);
+  }, []);
+
+  const restoreTask = useCallback(async (task: DailyTask) => {
+    await db.tasks.put(task);
+  }, []);
+
+  const moveTaskToToday = useCallback(
+    async (task: DailyTask) => {
+      const { updatedOriginal, newTask } = carryTaskForward(task, today);
+      await db.transaction('rw', db.tasks, async () => {
+        await db.tasks.put(updatedOriginal);
+        await db.tasks.put(newTask);
+      });
+    },
+    [today]
+  );
+
+  const dismissCarryForwardTask = useCallback((taskId: string) => {
+    setDismissedCarryIds((prev) =>
+      prev.includes(taskId) ? prev : [...prev, taskId]
+    );
+  }, []);
+
+  return {
+    dailyHabits,
+    weeklyQuotaHabits,
+    dayTasks,
+    habitConsistency,
+    taskExecution,
+    weekStripDays,
+    carryForwardCandidates,
+    toggleBinaryHabit,
+    setHabitLogValue,
+    incrementHabitLog,
+    createHabit,
+    updateHabit,
+    archiveHabit,
+    addTask,
+    toggleTask,
+    setTaskValue,
+    incrementTaskValue,
+    deleteTask,
+    restoreTask,
+    moveTaskToToday,
+    dismissCarryForwardTask,
+  };
+}

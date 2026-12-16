@@ -1,0 +1,251 @@
+import { useState } from 'react';
+import { Check, Trash2 } from 'lucide-react';
+import { calculateNumericalProgress } from '../../engine/analytics';
+import type { DailyTask } from '../../types/models';
+
+interface TaskRowProps {
+  task: DailyTask;
+  onToggle: (task: DailyTask) => void;
+  onIncrement: (task: DailyTask, delta: number) => void;
+  onSetValue: (task: DailyTask, value: number) => void;
+  onDelete: (task: DailyTask) => void;
+}
+
+export function TaskRow({
+  task,
+  onToggle,
+  onIncrement,
+  onSetValue,
+  onDelete,
+}: TaskRowProps) {
+  const [editingValue, setEditingValue] = useState(false);
+  const [draftValue, setDraftValue] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const [rippleKey, setRippleKey] = useState(0);
+
+  const isCarriedOver = task.status === 'carried_over';
+  const isCompleted = task.status === 'completed';
+
+  const triggerAnimatedDelete = () => {
+    if (removing) return;
+    setRemoving(true);
+    setTimeout(() => {
+      onDelete(task);
+    }, 170);
+  };
+
+  const collapseClass = removing
+    ? 'pointer-events-none max-h-0 -translate-x-3 overflow-hidden py-0 opacity-0'
+    : 'max-h-28 translate-x-0 opacity-100';
+
+  if (isCarriedOver) {
+    return (
+      <div className="flex min-h-[60px] items-center justify-between gap-3 px-3.5 py-2 opacity-75">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--accent-sand)]/60"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-medium leading-[21px] text-[var(--text-muted)]">
+              {task.title}
+            </p>
+            {task.target && (
+              <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                {task.currentValue ?? 0}/{task.target.targetValue}{' '}
+                {task.target.unit}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <span
+          className="shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-sand)]"
+          style={{
+            backgroundColor: 'var(--accent-sand-muted)',
+            borderColor: 'var(--accent-sand-border)',
+          }}
+        >
+          Moved
+        </span>
+      </div>
+    );
+  }
+
+  if (!task.target) {
+    return (
+      <div
+        className={`flex min-h-[60px] items-center justify-between gap-2 px-3.5 py-2 transition-all duration-150 ease-out ${collapseClass}`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            if (!isCompleted) {
+              setRippleKey((k) => k + 1);
+            }
+            onToggle(task);
+          }}
+          aria-pressed={isCompleted}
+          className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl pr-2 text-left transition-transform duration-100 active:scale-[0.96]"
+        >
+          <span className="relative flex h-[26px] w-[26px] shrink-0 items-center justify-center">
+            {rippleKey > 0 && isCompleted && (
+              <span
+                key={rippleKey}
+                aria-hidden="true"
+                className="animate-check-ripple pointer-events-none absolute inset-0 rounded-full"
+                style={{ border: '2px solid var(--accent-task)' }}
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.75px] transition-all duration-150 ${
+                isCompleted
+                  ? 'border-[var(--accent-task)] bg-[var(--accent-task)] text-[var(--accent-task-on)]'
+                  : 'border-[var(--glass-border)] bg-[var(--glass-track)]'
+              }`}
+            >
+              {isCompleted && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+            </span>
+          </span>
+
+          <span
+            className={`truncate text-[15px] font-medium leading-[21px] tracking-[-0.01em] transition-opacity duration-150 ${
+              isCompleted
+                ? 'text-[var(--text-muted)] line-through'
+                : 'text-[var(--text-primary)]'
+            }`}
+          >
+            {task.title}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={triggerAnimatedDelete}
+          aria-label={`Delete task ${task.title}`}
+          className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-all duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)] active:scale-[0.96]"
+        >
+          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      </div>
+    );
+  }
+
+  const target = task.target;
+  const currentValue = task.currentValue ?? 0;
+  const progress = calculateNumericalProgress(currentValue, target.targetValue);
+
+  const startInlineEdit = () => {
+    setDraftValue(String(currentValue));
+    setEditingValue(true);
+  };
+
+  const commitInlineEdit = () => {
+    setEditingValue(false);
+    const parsed = Number(draftValue);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      onSetValue(task, parsed);
+    }
+  };
+
+  return (
+    <div
+      className={`flex min-h-[62px] items-center justify-between gap-2 px-3.5 py-2.5 transition-all duration-150 ease-out ${collapseClass}`}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onToggle(task)}
+          aria-label={`Toggle completion for ${task.title}`}
+          aria-pressed={isCompleted}
+          className="-ml-2 flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform duration-100 active:scale-[0.96]"
+        >
+          <span
+            aria-hidden="true"
+            className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.75px] transition-all duration-150 ${
+              isCompleted
+                ? 'border-[var(--accent-task)] bg-[var(--accent-task)] text-[var(--accent-task-on)]'
+                : 'border-[var(--accent-task)] bg-[var(--glass-track)]'
+            }`}
+          >
+            {isCompleted && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+          </span>
+        </button>
+
+        <div className="-ml-1.5 min-w-0 flex-1">
+          <p
+            className={`truncate text-[15px] font-medium leading-[20px] tracking-[-0.01em] ${
+              isCompleted
+                ? 'text-[var(--text-muted)] line-through'
+                : 'text-[var(--text-primary)]'
+            }`}
+          >
+            {task.title}
+          </p>
+          <div className="mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-[var(--glass-track)]">
+            <div
+              className="h-full rounded-full bg-[var(--accent-task)] transition-[width] duration-200"
+              style={{ width: `${progress.percentage}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1">
+        {editingValue ? (
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            autoFocus
+            value={draftValue}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setDraftValue(e.target.value)}
+            onBlur={commitInlineEdit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                commitInlineEdit();
+              } else if (e.key === 'Escape') {
+                setEditingValue(false);
+              }
+            }}
+            aria-label={`Set value for ${task.title}`}
+            className="min-h-[44px] w-[72px] rounded-full border border-[var(--accent-task)] bg-[var(--glass-track)] px-2 text-center font-mono text-[13px] font-medium text-[var(--text-primary)] tabular-nums focus:outline-none"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={startInlineEdit}
+            aria-label={`Edit ${task.title} progress (${currentValue} of ${target.targetValue} ${target.unit})`}
+            className="flex min-h-[44px] min-w-[44px] max-w-[116px] cursor-pointer items-center justify-center rounded-full px-2 font-mono text-[12px] font-medium text-[var(--text-secondary)] tabular-nums transition-all duration-100 hover:bg-[var(--glass-track)] active:scale-[0.96]"
+          >
+            <span className="truncate">
+              <span className="text-[var(--text-primary)]">{currentValue}</span>/
+              {target.targetValue} {target.unit}
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => onIncrement(task, target.step)}
+          aria-label={`Add ${target.step} ${target.unit} to ${task.title}`}
+          className="glass-lens flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-3 font-mono text-[13px] font-semibold text-[var(--text-primary)] tabular-nums transition-transform duration-100 active:scale-[0.96]"
+        >
+          +{target.step}
+        </button>
+
+        <button
+          type="button"
+          onClick={triggerAnimatedDelete}
+          aria-label={`Delete task ${task.title}`}
+          className="flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-all duration-100 hover:bg-[var(--glass-track)] hover:text-[var(--status-danger)] active:scale-[0.96]"
+        >
+          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      </div>
+    </div>
+  );
+}

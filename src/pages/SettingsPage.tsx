@@ -1,0 +1,321 @@
+import { useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Bell, Download, Moon, Sparkles, Sun, Upload } from 'lucide-react';
+import { HoldToDeleteButton } from '../components/habits/HoldToDeleteButton';
+import { ONBOARDING_STORAGE_KEY } from '../components/layout/WelcomeSheet';
+import {
+  downloadBackupFile,
+  importBackupPayload,
+  resetAllData,
+} from '../db/backup';
+import { db } from '../db/database';
+import { seedDatabaseIfEmpty } from '../db/seed';
+import { useSettings } from '../hooks/useSettings';
+import { useTheme } from '../hooks/useTheme';
+import { syncEveningReminder } from '../services/notifications';
+
+type FeedbackState =
+  | { type: 'success' | 'error'; message: string }
+  | null;
+
+export function SettingsPage() {
+  const { theme, setTheme } = useTheme();
+  const { settings, isNative, updateSettings } = useSettings();
+  const habitsCount = useLiveQuery(() => db.habits.count(), [], 0);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [backupFeedback, setBackupFeedback] = useState<FeedbackState>(null);
+  const [reminderStatusNote, setReminderStatusNote] = useState<string | null>(
+    null
+  );
+
+  const handleToggleReminder = async () => {
+    const nextEnabled = !settings.reminderEnabled;
+    await updateSettings({ reminderEnabled: nextEnabled });
+    const res = await syncEveningReminder(nextEnabled, settings.reminderTime);
+    if (res.status === 'denied') {
+      setReminderStatusNote('Notification permission denied in Android settings.');
+    } else {
+      setReminderStatusNote(null);
+    }
+  };
+
+  const handleReminderTimeChange = async (nextTime: string) => {
+    if (!nextTime) return;
+    await updateSettings({ reminderTime: nextTime });
+    if (settings.reminderEnabled) {
+      await syncEveningReminder(true, nextTime);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const filename = await downloadBackupFile();
+      setBackupFeedback({
+        type: 'success',
+        message: `Exported ${filename}`,
+      });
+    } catch {
+      setBackupFeedback({
+        type: 'error',
+        message: 'Could not export backup file.',
+      });
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed: unknown = JSON.parse(text);
+      const summary = await importBackupPayload(parsed);
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+      setBackupFeedback({
+        type: 'success',
+        message: `Restored ${summary.habitsCount} habits · ${summary.tasksCount} tasks`,
+      });
+    } catch (err) {
+      setBackupFeedback({
+        type: 'error',
+        message:
+          err instanceof Error ? err.message : 'Invalid backup JSON file.',
+      });
+    }
+  };
+
+  const handleLoadSampleData = async () => {
+    await seedDatabaseIfEmpty();
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    setBackupFeedback({
+      type: 'success',
+      message: 'Sample habits and tasks loaded.',
+    });
+  };
+
+  const handleResetAll = async () => {
+    await resetAllData();
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    setBackupFeedback({
+      type: 'success',
+      message: 'All data cleared.',
+    });
+  };
+
+  return (
+    <div className="space-y-5 px-4 pt-4">
+      <header>
+        <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.025em] text-[var(--text-primary)]">
+          Settings
+        </h1>
+      </header>
+
+      {/* Appearance */}
+      <section aria-label="Appearance" className="space-y-2">
+        <h2 className="px-1 text-[14px] font-semibold text-[var(--text-secondary)]">
+          Appearance
+        </h2>
+        <div className="glass-surface rounded-[26px] p-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="pl-1 text-[15px] font-medium text-[var(--text-primary)]">
+              Theme
+            </span>
+
+            <div
+              role="tablist"
+              aria-label="Color theme"
+              className="glass-surface relative grid w-44 grid-cols-2 rounded-full p-1"
+            >
+              <span
+                aria-hidden="true"
+                className={`glass-lens pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  theme === 'light' ? 'translate-x-full' : 'translate-x-0'
+                }`}
+              />
+              <button
+                type="button"
+                role="tab"
+                aria-selected={theme === 'dark'}
+                onClick={() => void setTheme('dark')}
+                className={`relative z-10 flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-colors ${
+                  theme === 'dark'
+                    ? 'text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Dark</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={theme === 'light'}
+                onClick={() => void setTheme('light')}
+                className={`relative z-10 flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-colors ${
+                  theme === 'light'
+                    ? 'text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Light</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Evening Reminder */}
+      <section aria-label="Evening reminder" className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">
+            Evening Reminder
+          </h2>
+          {!isNative && (
+            <span className="glass-pill rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-task)]">
+              Active on Android APK
+            </span>
+          )}
+        </div>
+
+        <div className="glass-surface divide-y divide-[var(--glass-divider)] overflow-hidden rounded-[26px]">
+          <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center gap-2.5">
+              <Bell
+                className="h-4 w-4 text-[var(--accent-habit)]"
+                strokeWidth={1.75}
+              />
+              <span className="text-[15px] font-medium text-[var(--text-primary)]">
+                Daily Check-In
+              </span>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.reminderEnabled}
+              aria-label="Toggle evening reminder"
+              onClick={() => void handleToggleReminder()}
+              className={`relative flex h-[32px] w-[54px] cursor-pointer items-center rounded-full p-1 transition-colors duration-200 ${
+                settings.reminderEnabled
+                  ? 'bg-[var(--accent-habit)]'
+                  : 'bg-[var(--glass-track)]'
+              }`}
+            >
+              <span
+                className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  settings.reminderEnabled ? 'translate-x-[22px]' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-2.5">
+            <label
+              htmlFor="reminder-time-input"
+              className="text-[15px] font-medium text-[var(--text-primary)]"
+            >
+              Reminder Time
+            </label>
+            <input
+              id="reminder-time-input"
+              type="time"
+              value={settings.reminderTime}
+              onChange={(e) => void handleReminderTimeChange(e.target.value)}
+              className="glass-lens min-h-[44px] rounded-full px-3.5 font-mono text-[13px] font-medium text-[var(--text-primary)] tabular-nums focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {reminderStatusNote && (
+          <p className="px-1 text-[12px] text-[var(--status-danger)]">
+            {reminderStatusNote}
+          </p>
+        )}
+      </section>
+
+      {/* Data & Backup */}
+      <section aria-label="Data and backup" className="space-y-2">
+        <h2 className="px-1 text-[14px] font-semibold text-[var(--text-secondary)]">
+          Data & Backup
+        </h2>
+
+        <div className="glass-surface divide-y divide-[var(--glass-divider)] overflow-hidden rounded-[26px]">
+          <button
+            type="button"
+            onClick={() => void handleExport()}
+            className="flex min-h-[58px] w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-transform duration-100 active:scale-[0.98]"
+          >
+            <span className="text-[15px] font-medium text-[var(--text-primary)]">
+              Export Backup
+            </span>
+            <span className="glass-lens flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-habit)]">
+              <Upload className="h-4 w-4" strokeWidth={1.75} />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex min-h-[58px] w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-transform duration-100 active:scale-[0.98]"
+          >
+            <span className="text-[15px] font-medium text-[var(--text-primary)]">
+              Import Backup
+            </span>
+            <span className="glass-lens flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-task)]">
+              <Download className="h-4 w-4" strokeWidth={1.75} />
+            </span>
+          </button>
+
+          {habitsCount === 0 && (
+            <button
+              type="button"
+              onClick={() => void handleLoadSampleData()}
+              className="flex min-h-[58px] w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-transform duration-100 active:scale-[0.98]"
+            >
+              <span className="text-[15px] font-medium text-[var(--text-primary)]">
+                Load sample data
+              </span>
+              <span className="glass-lens flex h-[38px] w-[38px] items-center justify-center rounded-full text-[var(--accent-sand)]">
+                <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+              </span>
+            </button>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void handleImportFile(e)}
+            className="hidden"
+          />
+        </div>
+
+        {backupFeedback && (
+          <div
+            role="status"
+            className="glass-surface rounded-[18px] px-4 py-2.5 text-[13px] font-medium"
+            style={{
+              color:
+                backupFeedback.type === 'success'
+                  ? 'var(--accent-habit)'
+                  : 'var(--status-danger)',
+            }}
+          >
+            {backupFeedback.message}
+          </div>
+        )}
+
+        <div className="pt-2">
+          <HoldToDeleteButton
+            label="Hold to reset all data"
+            holdingLabel="Keep holding to reset..."
+            onConfirm={() => void handleResetAll()}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}

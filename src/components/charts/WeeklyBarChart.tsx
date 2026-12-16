@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import type {
+  DailyHabitConsistency,
+  DailyTaskExecution,
+} from '../../engine/analytics';
+import { parseLocalDate } from '../../engine/dates';
+
+interface WeeklyBarChartProps {
+  weekDates: string[];
+  dailyHabits: DailyHabitConsistency[];
+  dailyTasks: DailyTaskExecution[];
+  today: string;
+  signal: 'habits' | 'tasks';
+  onSignalChange: (signal: 'habits' | 'tasks') => void;
+  onOpenDate: (date: string) => void;
+}
+
+const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+function formatTightDay(dateStr: string): string {
+  const date = parseLocalDate(dateStr);
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+  }).format(date);
+  return `${weekday} ${date.getDate()}`;
+}
+
+export function WeeklyBarChart({
+  weekDates,
+  dailyHabits,
+  dailyTasks,
+  today,
+  signal,
+  onSignalChange,
+  onOpenDate,
+}: WeeklyBarChartProps) {
+  const defaultSelected = weekDates.includes(today) ? today : weekDates[0];
+  const [selectedDay, setSelectedDay] = useState<string>(defaultSelected);
+
+  const activeDay = weekDates.includes(selectedDay)
+    ? selectedDay
+    : defaultSelected;
+  const activeIdx = Math.max(0, weekDates.indexOf(activeDay));
+
+  const activeHabitDay = dailyHabits[activeIdx];
+  const activeTaskDay = dailyTasks[activeIdx];
+
+  const isHabits = signal === 'habits';
+  const fillColor = isHabits ? 'var(--accent-habit)' : 'var(--accent-task)';
+
+  const selectedLabel = (() => {
+    const dayLabel = formatTightDay(activeDay);
+    if (isHabits) {
+      if (!activeHabitDay?.hasScheduledHabits) {
+        return `${dayLabel} · —`;
+      }
+      return `${dayLabel} · ${activeHabitDay.percentage}% · ${activeHabitDay.completedCount}/${activeHabitDay.scheduledCount}`;
+    }
+    if (!activeTaskDay?.hasTasks) {
+      return `${dayLabel} · —`;
+    }
+    return `${dayLabel} · ${activeTaskDay.percentage}% · ${activeTaskDay.completedCount}/${activeTaskDay.totalCount}`;
+  })();
+
+  return (
+    <section
+      aria-label="Daily rhythm chart"
+      className="glass-surface rounded-[26px] p-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+          Daily Rhythm
+        </h2>
+
+        <div
+          role="tablist"
+          aria-label="Chart signal"
+          className="glass-surface relative grid grid-cols-2 rounded-full p-0.5"
+        >
+          <span
+            aria-hidden="true"
+            className={`glass-lens pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              signal === 'tasks' ? 'translate-x-full' : 'translate-x-0'
+            }`}
+          />
+          <button
+            type="button"
+            role="tab"
+            aria-selected={signal === 'habits'}
+            onClick={() => onSignalChange('habits')}
+            className={`relative z-10 min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
+              signal === 'habits'
+                ? 'text-[var(--accent-habit)]'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            Habits
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={signal === 'tasks'}
+            onClick={() => onSignalChange('tasks')}
+            className={`relative z-10 min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors ${
+              signal === 'tasks'
+                ? 'text-[var(--accent-task)]'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            Tasks
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-7 gap-1.5">
+        {weekDates.map((date, idx) => {
+          const habitDay = dailyHabits[idx];
+          const taskDay = dailyTasks[idx];
+          const hasData = isHabits
+            ? habitDay.hasScheduledHabits
+            : taskDay.hasTasks;
+          const pct = isHabits ? habitDay.percentage : taskDay.percentage;
+          const isSelected = date === activeDay;
+          const isToday = date === today;
+
+          return (
+            <button
+              key={date}
+              type="button"
+              onClick={() => setSelectedDay(date)}
+              aria-pressed={isSelected}
+              aria-label={`${formatTightDay(date)} ${hasData ? `${pct}%` : 'no data'}`}
+              className={`flex min-h-[144px] cursor-pointer flex-col items-center justify-between rounded-2xl px-1 py-2 transition-all duration-150 active:scale-[0.96] ${
+                isSelected ? 'glass-lens' : 'hover:bg-[var(--glass-track)]/40'
+              }`}
+            >
+              <span className="font-mono text-[10px] font-medium text-[var(--text-secondary)] tabular-nums">
+                {hasData ? `${pct}%` : '—'}
+              </span>
+
+              <div className="flex h-24 w-3.5 items-end overflow-hidden rounded-full bg-[var(--glass-track)] p-0.5">
+                <div
+                  className="w-full rounded-full transition-[height] duration-200 ease-out"
+                  style={{
+                    height: hasData && pct > 0 ? `${Math.max(10, pct)}%` : '0%',
+                    backgroundColor: fillColor,
+                  }}
+                />
+              </div>
+
+              <span
+                className={`text-[11px] font-semibold ${
+                  isSelected
+                    ? 'text-[var(--text-primary)]'
+                    : isToday
+                      ? 'text-[var(--accent-habit)]'
+                      : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {WEEKDAY_LETTERS[idx]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--glass-divider)] pt-2.5">
+        <p className="font-mono text-[12px] text-[var(--text-secondary)] tabular-nums">
+          {selectedLabel}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => onOpenDate(activeDay)}
+          className="glass-lens inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-100 active:scale-[0.96]"
+        >
+          <span>Open</span>
+          <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      </div>
+    </section>
+  );
+}

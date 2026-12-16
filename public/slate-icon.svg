@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bg-glow-sage" cx="24%" cy="22%" r="62%">
+      <stop offset="0%" stop-color="#94CEBC" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#0B0D13" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bg-glow-sky" cx="80%" cy="80%" r="60%">
+      <stop offset="0%" stop-color="#A3BCE6" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#0B0D13" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="back-slate-fill" x1="176" y1="112" x2="388" y2="324" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A3BCE6" stop-opacity="0.46" />
+      <stop offset="100%" stop-color="#A3BCE6" stop-opacity="0.16" />
+    </linearGradient>
+    <linearGradient id="back-slate-rim" x1="176" y1="112" x2="388" y2="324" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58" />
+      <stop offset="55%" stop-color="#A3BCE6" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.18" />
+    </linearGradient>
+    <linearGradient id="front-slate-fill" x1="124" y1="188" x2="336" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94CEBC" stop-opacity="0.62" />
+      <stop offset="60%" stop-color="#94CEBC" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.14" />
+    </linearGradient>
+    <linearGradient id="front-slate-rim" x1="124" y1="188" x2="336" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78" />
+      <stop offset="50%" stop-color="#94CEBC" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.24" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="#0B0D13" />
+  <rect width="512" height="512" rx="116" fill="url(#bg-glow-sage)" />
+  <rect width="512" height="512" rx="116" fill="url(#bg-glow-sky)" />
+
+  <!-- Back Dusty-Sky Frosted Slate -->
+  <rect
+    x="176"
+    y="112"
+    width="212"
+    height="212"
+    rx="54"
+    fill="url(#back-slate-fill)"
+    stroke="url(#back-slate-rim)"
+    stroke-width="4"
+  />
+
+  <!-- Front Sage Frosted Slate -->
+  <rect
+    x="124"
+    y="188"
+    width="212"
+    height="212"
+    rx="54"
+    fill="url(#front-slate-fill)"
+    stroke="url(#front-slate-rim)"
+    stroke-width="4"
+  />
+</svg>
